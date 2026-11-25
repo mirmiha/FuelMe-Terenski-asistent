@@ -1,0 +1,49 @@
+name: FuelMe Informator
+
+on:
+  push:
+    branches: [main, informator]
+    paths: ['informator/**', '.github/workflows/informator.yml']
+  pull_request:
+    branches: [main]
+    paths: ['informator/**', '.github/workflows/informator.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Preveri in pripravi dist.zip
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Prenesi kodo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Sestavi stran in preveri sestavljene datoteke
+        run: |
+          python3 informator/vir/sestavi.py
+          git diff --exit-code -- informator/stran
+
+      - name: Preveri PHP in začetne postavitve
+        run: |
+          find informator/stran -name '*.php' -print0 | xargs -0 -n 1 php -l
+          php informator/tests/initial-gyms.php "$(mktemp -d)"
+
+      - name: Preveri izbiro fitnesa
+        run: node informator/tests/picker.cjs
+
+      - name: Zapakiraj spletno mapo
+        run: |
+          git archive --format=zip --output=dist.zip HEAD:informator/stran
+          unzip -tq dist.zip
+
+      - name: Objavi paket v rezultatih Actions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist.zip
+          archive: false
+          if-no-files-found: error

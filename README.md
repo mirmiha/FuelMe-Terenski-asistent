@@ -50,3 +50,12 @@ FUELME_ADMIN_CONFIG="$PWD/informator/.local/admin-config.php" php -S 127.0.0.1:8
 Za lokalno prijavo na `/admin/` potrebuješ v navedeni zasebni datoteki PHP tabelo
 z vrednostma `username` in `password_hash`. Geslo zgosti s PHP funkcijo `password_hash()`.
 Lokalna konfiguracija in shranjene postavitve so zunaj spletne mape.
+
+### GitHub Actions
+
+Pipeline **FuelMe Informator** se zažene ob spremembah Informatorja na vejah
+`main` in `informator` ter pri zahtevah za združitev v `main`. Preveri, da je
+`informator/stran/` sestavljena iz trenutnih virov, preveri PHP in preizkusi
+izbiro fitnesa ter začetne postavitve. Po uspešnem zagonu je v **Actions →
+FuelMe Informator → Artifacts** na voljo `dist.zip` za razširitev v korensko
+mapo poddomene v cPanelu. Objava na gostovanje poteka ročno.
