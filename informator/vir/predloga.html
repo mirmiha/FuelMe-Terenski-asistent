@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0b0a">
+<title>FuelMe · Izdelki v avtomatu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --orange:#e8621a;--orange-ink:#ad420c;--orange-2:#c9521a;--black:#0c0b0a;--dark:#1a1714;--panel:#211d19;
+  --bg:#f7f5f2;--line:#e6e1da;--mute:#75685c;--text:#1a1714;--green:#2f8f4e;--amber:#b7791f;
+  --cond:'Barlow Condensed',system-ui,sans-serif;--sans:'Barlow',system-ui,sans-serif;--serif:Georgia,'Times New Roman',serif;
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--sans);background:var(--black);color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+img{display:block}
+.wrap{max-width:560px;margin:0 auto}
+.view{display:none}
+.view.on{display:block;animation:fade .28s ease}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.view.on{animation:none}}
+
+/* ───────── HOME ───────── */
+#home{background:var(--black);color:#fff;min-height:100vh}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 0}
+.logo{font-family:var(--cond);font-weight:900;font-size:30px;letter-spacing:.02em;color:var(--orange);line-height:1}
+.logo small{display:block;font-family:var(--sans);font-weight:600;font-size:9.5px;letter-spacing:.2em;color:rgba(255,255,255,.65);margin-top:3px}
+.gym{font-size:12px;font-weight:600;color:rgba(255,255,255,.75);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);padding:6px 12px;border-radius:100px;display:flex;gap:6px;align-items:center}
+.gym[hidden]{display:none}
+.gym svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+#pick{background:var(--black);color:#fff;min-height:100vh}
+.pk-list{padding:8px 20px calc(30px + var(--safe-b));display:flex;flex-direction:column;gap:10px}
+.pk-it{display:flex;align-items:center;gap:14px;width:100%;padding:16px 18px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);text-align:left;transition:background .15s}
+.pk-it:active{background:rgba(232,98,26,.2);border-color:var(--orange)}
+.pk-it i{width:44px;height:44px;border-radius:13px;background:var(--orange);display:grid;place-items:center;flex-shrink:0;font-style:normal;font-family:var(--cond);font-weight:900;font-size:22px;color:#fff}
+.pk-it span{flex:1;min-width:0;font-family:var(--cond);font-weight:800;font-size:22px;text-transform:uppercase;letter-spacing:.01em;line-height:1.05}
+.pk-it span small{display:block;font-family:var(--sans);font-weight:500;font-size:12.5px;text-transform:none;letter-spacing:0;color:rgba(255,255,255,.7);margin-top:3px}
+.pk-it svg{width:20px;height:20px;stroke:rgba(255,255,255,.4);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.pk-it.cur{border-color:var(--orange);background:rgba(232,98,26,.12)}
+.pk-head{padding:18px 22px 8px;font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.65);min-height:20px}
+.pk-it mark{background:none;color:var(--orange)}
+#pk-q{font-size:24px;letter-spacing:.01em;text-transform:none}
+#pk-q::-webkit-search-cancel-button{display:none}
+.pk-search{margin:18px 20px 6px;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:0 14px}
+.pk-search[hidden]{display:none}
+.pk-search svg{width:18px;height:18px;stroke:rgba(255,255,255,.45);fill:none;stroke-width:2.4;stroke-linecap:round}
+.pk-search input{flex:1;height:48px;background:transparent;border:none;outline:none;color:#fff;font:inherit;font-size:16px}
+.pk-search input::placeholder{color:rgba(255,255,255,.65)}
+.pk-empty{padding:20px;text-align:center;color:rgba(255,255,255,.7);font-size:14px}
+.gym i{width:7px;height:7px;border-radius:50%;background:#3ccf6e;box-shadow:0 0 0 3px rgba(60,207,110,.18)}
+.hero{padding:26px 20px 6px}
+.hero h1{font-family:var(--cond);font-weight:900;text-transform:uppercase;font-size:44px;line-height:.92;letter-spacing:.005em}
+.hero h1 em{font-style:normal;color:var(--orange)}
+.hero p{margin-top:10px;color:rgba(255,255,255,.55);font-size:15px;line-height:1.45;max-width:30ch}
+.find{margin:18px 20px 0;display:flex;align-items:center;gap:10px;background:#fff;border-radius:18px;padding:6px 6px 6px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.find label{font-family:var(--cond);font-weight:800;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);line-height:1.05;flex-shrink:0}
+.find input{flex:1;min-width:0;border:none;outline:none;font-family:var(--cond);font-weight:900;font-size:30px;color:var(--text);background:transparent;padding:4px 0;letter-spacing:.04em}
+.find input::placeholder{color:#8e8378}
+.find button{flex-shrink:0;width:52px;height:52px;border-radius:14px;background:var(--orange);display:grid;place-items:center;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.find button svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.find-msg{margin:8px 22px 0;font-size:13px;color:#ff9b66;min-height:18px}
+
+.filters{position:sticky;top:0;z-index:20;background:rgba(12,11,10,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:12px 0 12px;margin-top:6px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:0 20px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex-shrink:0;display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:100px;font-size:14px;font-weight:600;color:rgba(255,255,255,.75);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);white-space:nowrap;transition:all .15s}
+.chip svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.chip.on{background:var(--orange-ink);border-color:var(--orange-ink);color:#fff}
+.count{padding:0 20px;margin-top:10px;font-size:13px;color:rgba(255,255,255,.5);min-height:18px}
+.count b{color:#fff;font-weight:700}
+
+.vm{margin:8px 12px 0;background:linear-gradient(180deg,#2b2621,#181512);border-radius:26px;padding:12px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.06),0 24px 50px rgba(0,0,0,.55)}
+.marquee{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,#ad420c,#aa3c0d 55%,#983609);border-radius:15px;padding:11px 16px;box-shadow:0 4px 14px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.25)}
+.marquee b{font-family:var(--cond);font-weight:900;font-size:26px;color:#fff;letter-spacing:.03em;line-height:1}
+.marquee span{font-size:9.5px;font-weight:700;letter-spacing:.16em;color:#fff;text-align:right;line-height:1.35}
+.glass{position:relative;margin-top:12px;border-radius:15px;background:linear-gradient(180deg,#fcfbf8,#ece6dd);padding:12px 8px 2px;overflow:hidden;box-shadow:inset 0 0 0 4px #0c0b0a,inset 0 10px 22px rgba(0,0,0,.12)}
+.glass::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,0) 26%,rgba(255,255,255,0) 64%,rgba(255,255,255,.22) 71%,rgba(255,255,255,0) 79%)}
+.shelf{margin-bottom:14px}
+.slots{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:0 3px;align-items:end;padding:0 1px}
+.slot{display:flex;flex-direction:column;align-items:center;min-width:0;position:relative;transition:opacity .2s,filter .2s}
+.slot .ph{height:var(--h,78px);width:100%;display:flex;align-items:flex-end;justify-content:center;padding:0 1px;position:relative}
+.slot img{max-height:100%;max-width:100%;object-fit:contain;mix-blend-mode:multiply;transition:transform .18s}
+.slot:active img{transform:translateY(-4px) scale(1.05)}
+.slot .nv{position:absolute;top:-4px;left:50%;transform:translateX(-50%);background:var(--orange-ink);color:#fff;font-family:var(--cond);font-weight:800;font-size:8.5px;letter-spacing:.04em;padding:1px 4px;border-radius:100px;z-index:2}
+.coil{width:92%;height:5px;margin-top:3px;border-radius:4px;background:repeating-linear-gradient(90deg,#b9b3aa 0 3px,#ece8e1 3px 7px)}
+.tag{margin-top:5px;display:flex;align-items:center;justify-content:center;background:#1a1714;border-radius:5px;padding:2px 0;width:min(100%,38px);font-family:var(--cond);font-weight:800;font-size:13px;color:#fff;white-space:nowrap}
+.tag b{color:var(--orange);font-weight:900}
+.pc{margin-top:3px;font-family:var(--cond);font-weight:700;font-size:11px;color:#6d6158;white-space:nowrap;letter-spacing:-.01em}
+.shelf.wide .tag{width:auto;padding:3px 10px;font-size:15px}
+.shelf.wide .pc{font-size:13px}
+.edge{height:9px;margin-top:8px;border-radius:3px;background:linear-gradient(180deg,#d6d1c9,#a9a39a);box-shadow:0 4px 8px rgba(0,0,0,.14)}
+.slot.dim{opacity:.16;filter:grayscale(1)}
+.slot.empty .ph{align-items:center}
+.slot.empty .em-x{font-family:var(--cond);font-weight:800;font-size:10px;letter-spacing:.14em;color:#c3bab0;border:1.5px dashed #d6cec4;border-radius:8px;padding:10px 6px}
+.slot.empty .tag{background:#8f857b}
+.slot.empty .tag b{color:#fff}
+.slot.hit .tag{background:var(--orange-ink)}
+.slot.hit .tag b{color:#fff}
+.slot.hit .pc{color:var(--orange-ink)}
+.tray{margin-top:12px;height:48px;border-radius:13px;background:#0c0b0a;box-shadow:inset 0 8px 16px rgba(0,0,0,.8),inset 0 0 0 2px rgba(255,255,255,.05);display:grid;place-items:center;font-family:var(--cond);font-weight:800;letter-spacing:.22em;font-size:12px;color:rgba(255,255,255,.25)}
+.home-foot{padding:22px 20px calc(30px + var(--safe-b));text-align:center;color:rgba(255,255,255,.65);font-size:12.5px;line-height:1.6}
+.home-foot b{color:rgba(255,255,255,.65);font-weight:600}
+
+/* ───────── DETAIL ───────── */
+#detail{background:#fff;min-height:100vh}
+.bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid transparent;transition:border-color .2s}
+.bar.scrolled{border-bottom-color:var(--line)}
+.back{width:42px;height:42px;border-radius:50%;background:var(--bg);display:grid;place-items:center;flex-shrink:0}
+.back svg{width:20px;height:20px;stroke:var(--text);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.bar-t{font-family:var(--cond);font-weight:800;font-size:19px;text-transform:uppercase;letter-spacing:.02em;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-t span{color:var(--orange-ink)}
+.bar-logo{font-family:var(--cond);font-weight:900;font-size:18px;color:var(--orange-ink)}
+.stage{position:relative;margin:0 14px;height:min(46vh,380px);border-radius:26px;background:radial-gradient(120% 90% at 50% 100%,#efe9e1 0%,#f7f5f2 55%,#fbfaf8 100%);display:flex;align-items:center;justify-content:center;padding:26px}
+.stage img{max-height:100%;max-width:100%;object-fit:contain;mix-blend-mode:multiply}
+.stage .nv{position:absolute;top:16px;left:16px;background:var(--orange-ink);color:#fff;font-family:var(--cond);font-weight:800;font-size:13px;letter-spacing:.06em;padding:4px 11px;border-radius:100px}
+.stage .sp{position:absolute;top:16px;right:16px;background:var(--black);color:#fff;font-family:var(--cond);font-weight:800;font-size:15px;padding:5px 12px;border-radius:10px;line-height:1}
+.stage .sp small{display:block;font-size:9px;letter-spacing:.14em;color:rgba(255,255,255,.55);margin-bottom:2px;font-weight:700}
+.stage .sp b{color:var(--orange);font-size:22px;font-weight:900}
+.dbody{padding:22px 20px calc(36px + var(--safe-b))}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--orange-ink)}
+.title{font-family:var(--cond);font-weight:900;text-transform:uppercase;font-size:clamp(44px,13vw,64px);line-height:.88;color:var(--black);margin-top:6px;overflow-wrap:anywhere}
+.sub{font-family:var(--serif);text-transform:uppercase;font-size:19px;line-height:1.2;color:var(--dark);margin-top:12px;letter-spacing:.005em}
+.badges{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:6px 10px;border-radius:100px;border:1.5px solid var(--line);color:var(--text)}
+.badge svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.badge.vegan{border-color:rgba(47,143,78,.35);color:var(--green);background:rgba(47,143,78,.07)}
+.badge.caf{border-color:rgba(232,98,26,.35);color:var(--orange-ink);background:rgba(232,98,26,.07)}
+.badge.nocaf{border-color:rgba(26,23,20,.15);color:#555}
+.price-row{display:flex;align-items:center;justify-content:space-between;margin-top:18px;padding:14px 16px;border-radius:16px;background:var(--bg)}
+.price-row .lbl{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.price-row .lbl b{display:block;font-family:var(--cond);font-weight:900;font-size:26px;letter-spacing:0;color:var(--black);margin-top:1px}
+.price-row .lbl b span{color:var(--orange)}
+.price-row .pr{font-family:var(--cond);font-weight:900;font-size:34px;color:var(--orange);line-height:1}
+.when{margin-top:26px;border-radius:20px;background:var(--black);color:#fff;padding:18px 18px 20px;position:relative;overflow:hidden}
+.when::after{content:'';position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(232,98,26,.35),transparent 70%)}
+.when .k{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+.when .v{display:flex;align-items:center;gap:10px;margin-top:8px;font-family:var(--cond);font-weight:900;font-size:26px;text-transform:uppercase;line-height:1;position:relative;z-index:1}
+.when .v i{width:40px;height:40px;border-radius:12px;background:var(--orange);display:grid;place-items:center;flex-shrink:0}
+.when .v svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.when p{margin-top:12px;font-size:15px;line-height:1.55;color:rgba(255,255,255,.78);position:relative;z-index:1}
+.sec{margin-top:26px}
+.sec h3{font-family:var(--sans);font-weight:800;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--black);margin-bottom:8px}
+.sec p{font-size:16px;line-height:1.6;color:#3a3530}
+.warn{margin-top:22px;display:flex;gap:12px;padding:14px 16px;border-radius:16px;background:#fff7e8;border:1px solid #f1dcb0}
+.warn svg{width:22px;height:22px;flex-shrink:0;stroke:var(--amber);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+.warn b{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--amber);margin-bottom:3px}
+.warn p{font-size:14px;line-height:1.5;color:#5c4a2c}
+details.ing{margin-top:26px;border-top:2px solid var(--black)}
+details.ing summary{list-style:none;display:flex;align-items:center;justify-content:space-between;padding:14px 0;font-weight:800;font-size:14px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+details.ing summary::-webkit-details-marker{display:none}
+details.ing summary svg{width:18px;height:18px;stroke:var(--text);fill:none;stroke-width:2.4;transition:transform .2s}
+details.ing[open] summary svg{transform:rotate(180deg)}
+details.ing p{font-size:14.5px;line-height:1.6;color:#4a443d;padding-bottom:14px}
+.nut{margin-top:10px}
+.nut h3{font-weight:800;font-size:14px;letter-spacing:.06em;text-transform:uppercase;padding:14px 0 12px;border-top:2px solid var(--black);border-bottom:2px solid var(--black);display:flex;justify-content:space-between;align-items:baseline}
+.nut h3 small{font-weight:600;font-size:11px;letter-spacing:.04em;color:var(--mute);text-transform:none}
+table.nt{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.nt th{text-align:right;font-weight:700;font-size:11.5px;color:var(--mute);padding:10px 0 8px 8px;border-bottom:1px solid #cfc8bf;white-space:nowrap;letter-spacing:.02em}
+.nt th:first-child{text-align:left;padding-left:0}
+.nt td{padding:9px 0 9px 8px;border-bottom:1px solid #ece7e0;text-align:right;white-space:nowrap;color:var(--text)}
+.nt td:first-child{text-align:left;padding-left:0;font-weight:600;white-space:normal}
+.nt tr.s td:first-child{font-weight:400;font-style:italic;padding-left:12px;color:#5a534c}
+.nt tr.k td{background:rgba(232,98,26,.06)}
+.nt tr.k td:first-child{color:var(--orange-ink)}
+.allerg{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--bg);font-size:14px;line-height:1.5;color:#4a443d}
+.allerg b{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--black);margin-bottom:3px}
+.nt-note:empty{display:none}
+.nt-note{font-size:11.5px;color:var(--mute);margin-top:8px;line-height:1.5}
+.soon{margin-top:26px;padding:16px;border-radius:16px;border:1.5px dashed var(--line);font-size:14px;color:var(--mute);line-height:1.5;text-align:center}
+.pn{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:30px}
+.pn button{display:flex;align-items:center;gap:10px;padding:10px;border-radius:16px;background:var(--bg);text-align:left;min-width:0}
+.pn button.nx{flex-direction:row-reverse;text-align:right}
+.pn img{width:38px;height:46px;object-fit:contain;mix-blend-mode:multiply;flex-shrink:0}
+.pn span{min-width:0;font-size:12px;color:var(--mute);line-height:1.25}
+.pn span b{display:block;font-family:var(--cond);font-weight:800;font-size:15px;color:var(--text);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pn button:disabled{visibility:hidden}
+.cta{width:100%;margin-top:14px;padding:17px;border-radius:100px;background:var(--orange-ink);color:#fff;font-weight:700;font-size:16px;box-shadow:0 10px 26px rgba(232,98,26,.35);display:flex;align-items:center;justify-content:center;gap:8px}
+.cta svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.disc{margin-top:18px;font-size:11.5px;color:#a89c90;line-height:1.5;text-align:center}
+
+/* ───────── ADMIN ───────── */
+#pk-retry{display:inline-flex;align-items:center;gap:6px;margin-top:16px;padding:7px 12px;border-radius:100px;border:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.65);font-size:12px;font-weight:600;letter-spacing:.04em}
+.loading{padding:60px 0;text-align:center;font-family:var(--cond);font-weight:800;letter-spacing:.14em;font-size:13px;color:#a89c90}
+.loading i{display:block;width:28px;height:28px;margin:0 auto 12px;border-radius:50%;border:3px solid #e2dbd2;border-top-color:var(--orange);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#admin{position:fixed;inset:0;z-index:100;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;display:none}
+#admin.on{display:block}
+.fm-admin-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--black);color:#fff}
+.fm-admin-top .logo{font-size:22px}
+.fm-admin-top .logo small{font-size:8.5px}
+.fm-admin-top .sp{flex:1}
+.fm-admin-x{height:36px;padding:0 14px;border-radius:100px;background:rgba(255,255,255,.1);color:#fff;font-size:13px;font-weight:600}
+.fm-admin-wrap{max-width:560px;margin:0 auto;padding:18px 16px calc(120px + var(--safe-b))}
+.fm-admin-card{background:#fff;border-radius:20px;padding:18px;box-shadow:0 1px 0 rgba(0,0,0,.04),0 8px 24px rgba(26,23,20,.06);margin-bottom:14px}
+.fm-admin-h{font-family:var(--cond);font-weight:900;font-size:28px;text-transform:uppercase;line-height:1;color:var(--black)}
+.fm-admin-p{font-size:14px;color:#6d6158;line-height:1.5;margin-top:6px}
+.fm-admin-lbl{display:block;font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:14px 0 6px}
+.fm-admin-in{width:100%;height:48px;border-radius:12px;border:1.5px solid var(--line);padding:0 14px;font:inherit;font-size:16px;color:var(--text);background:#fff;outline:none;-webkit-appearance:none;appearance:none}
+.fm-admin-in:focus{border-color:var(--orange)}
+select.fm-admin-in{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a1714' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:18px;padding-right:40px}
+.fm-admin-btn{white-space:nowrap;height:48px;padding:0 18px;border-radius:100px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.fm-admin-btn.pri{background:var(--orange-ink);color:#fff;box-shadow:0 8px 20px rgba(232,98,26,.3)}
+.fm-admin-btn.sec{margin-top:0;background:var(--bg);color:var(--text);border:1.5px solid var(--line)}
+.fm-admin-btn.dang{background:#fff;color:#c0392b;border:1.5px solid #f0c8c2}
+.fm-admin-btn.full{width:100%;margin-top:18px}
+.fm-admin-btn:disabled{opacity:.5}
+.fm-admin-err{margin-top:10px;font-size:13.5px;color:#c0392b;min-height:18px}
+.fm-admin-demo{margin-top:14px;padding:12px 14px;border-radius:12px;background:#fff7e8;border:1px solid #f1dcb0;font-size:13px;color:#6b5229;line-height:1.5}
+.fm-admin-row{display:flex;gap:8px;align-items:center}
+.fm-admin-row .fm-admin-in{flex:1;min-width:0}
+.fm-admin-mini{height:32px;padding:0 12px;border-radius:100px;background:var(--black);color:#fff;font-size:12px;font-weight:700;flex-shrink:0}
+.fm-admin-shelf{background:#fff;border-radius:20px;padding:14px 14px 16px;margin-bottom:12px;box-shadow:0 8px 24px rgba(26,23,20,.06)}
+.fm-admin-sh-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.fm-admin-sh-h b{font-family:var(--cond);font-weight:900;font-size:20px;text-transform:uppercase}
+.fm-admin-sh-h b span{color:var(--mute);font-weight:700;font-size:14px;margin-left:6px}
+.fm-admin-sh-h button{font-size:12.5px;font-weight:700;color:#c0392b;padding:6px 10px;border-radius:100px;background:#fdf1ef}
+.fm-admin-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:8px}
+.fm-admin-tiles::-webkit-scrollbar{display:none}
+.fm-admin-tile{min-width:0;width:100%;border-radius:14px;background:var(--bg);padding:8px 6px 6px;display:flex;flex-direction:column;align-items:center;border:2px solid transparent;transition:border-color .15s}
+.fm-admin-tile:active{border-color:var(--orange)}
+.fm-admin-tile img{height:58px;max-width:100%;object-fit:contain;mix-blend-mode:multiply}
+.fm-admin-tile b{margin-top:6px;font-family:var(--cond);font-weight:900;font-size:16px;color:var(--orange-ink);line-height:1}
+.fm-admin-tile s{text-decoration:none;font-size:11px;font-weight:600;color:#6d6158;margin-top:2px}
+.fm-admin-empty{height:58px;width:100%;display:grid;place-items:center;font-family:var(--cond);font-weight:800;font-size:11px;letter-spacing:.12em;color:#b5aba0;border:1.5px dashed #d6cec4;border-radius:10px}
+.fm-admin-tile.dup{border-color:#c0392b}
+.fm-admin-tile.add{justify-content:center;border:2px dashed #d8d0c6;background:transparent;color:var(--mute);font-weight:700;font-size:12px;gap:4px;min-height:104px}
+.fm-admin-tile.add svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}
+.fm-admin-gs{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:0 14px}
+.fm-admin-gs:focus-within{border-color:var(--orange)}
+.fm-admin-gs svg{width:18px;height:18px;stroke:var(--mute);fill:none;stroke-width:2.4;stroke-linecap:round;flex-shrink:0}
+.fm-admin-gs input{flex:1;min-width:0;height:50px;border:none;outline:none;font:inherit;font-size:16px;background:transparent;color:var(--text)}
+.fm-admin-gcount{font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:0 4px 8px}
+.fm-admin-gym{width:100%;display:flex;align-items:center;gap:14px;padding:14px 16px;margin-bottom:8px;border-radius:16px;background:#fff;text-align:left;box-shadow:0 1px 0 rgba(0,0,0,.03),0 6px 18px rgba(26,23,20,.05);border:1.5px solid transparent}
+.fm-admin-gym:active{border-color:var(--orange)}
+.fm-admin-gym i{width:42px;height:42px;border-radius:12px;background:var(--orange);display:grid;place-items:center;flex-shrink:0;font-style:normal;font-family:var(--cond);font-weight:900;font-size:21px;color:#fff}
+.fm-admin-gym span{flex:1;min-width:0;font-family:var(--cond);font-weight:800;font-size:21px;text-transform:uppercase;line-height:1.05;color:var(--black);overflow-wrap:anywhere}
+.fm-admin-gym span mark{background:none;color:var(--orange-ink)}
+.fm-admin-gym span small{display:block;font-family:var(--sans);font-weight:500;font-size:12.5px;text-transform:none;color:var(--mute);margin-top:3px}
+.fm-admin-gym svg{width:20px;height:20px;stroke:#c3bab0;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.fm-admin-back{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 8px;margin-bottom:12px;border-radius:100px;background:#fff;font-weight:700;font-size:14px;box-shadow:0 4px 12px rgba(26,23,20,.06)}
+.fm-admin-back svg{width:18px;height:18px;stroke:var(--text);fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.fm-admin-addshelf{width:100%;height:52px;border-radius:16px;border:2px dashed #d0c7bc;color:#6d6158;font-weight:700;font-size:14px}
+.fm-admin-save{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:12px 16px calc(12px + var(--safe-b));background:rgba(247,245,242,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+.fm-admin-save .in{max-width:560px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.fm-admin-save .st{flex:1;font-size:13px;color:#6d6158;line-height:1.3}
+.fm-admin-save .st b{display:block;color:var(--text)}
+.fm-admin-save .st.dirty b{color:var(--orange-ink)}
+.sheet-bg{position:fixed;inset:0;z-index:110;background:rgba(12,11,10,.5);display:none}
+.sheet-bg.on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:111;max-height:88vh;background:#fff;border-radius:24px 24px 0 0;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .25s ease}
+.sheet.on{transform:none}
+.sheet .grab{width:40px;height:5px;border-radius:5px;background:#ddd5cb;margin:10px auto 0}
+.sheet .sh-in{max-width:560px;width:100%;margin:0 auto;padding:6px 18px 0;overflow-y:auto;flex:1}
+.sheet .sh-ft{max-width:560px;width:100%;margin:0 auto;padding:12px 18px calc(14px + var(--safe-b));display:flex;gap:10px;border-top:1px solid var(--line)}
+.sheet .sh-ft .fm-admin-btn{flex:1}
+.pick-cur{display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;background:var(--bg);margin-top:4px}
+.pick-cur img{width:44px;height:56px;object-fit:contain;mix-blend-mode:multiply}
+.pick-cur div{font-size:12px;color:var(--mute);line-height:1.3}
+.pick-cur div b{display:block;font-size:15px;color:var(--text)}
+.pick-list{margin-top:10px;padding-bottom:10px}
+.pick-g{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:14px 0 6px}
+.pick-it{width:100%;display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;text-align:left}
+.pick-it:active,.pick-it.sel{background:rgba(232,98,26,.08)}
+.pick-it.sel{box-shadow:inset 0 0 0 2px var(--orange)}
+.pick-it img{width:34px;height:42px;object-fit:contain;mix-blend-mode:multiply;flex-shrink:0}
+.pick-it span{flex:1;min-width:0;font-size:14.5px;font-weight:600;line-height:1.25}
+.pick-it span small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.pick-it em{font-style:normal;font-size:12.5px;color:#6d6158;flex-shrink:0}
+.toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%) translateY(20px);z-index:120;background:var(--black);color:#fff;padding:12px 18px;border-radius:100px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:all .25s;white-space:nowrap}
+.toast.on{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<main class="view wrap" id="home">
+  <div class="top">
+    <div class="logo">FUELME<small>ALWAYS WITHIN REACH</small></div>
+    <button class="gym" id="gym" hidden aria-label="Zamenjaj fitnes"><i></i><span></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
+  <section class="hero">
+    <h1>Kaj je<br>v <em>avtomatu?</em></h1>
+    <p>Dotakni se izdelka ali vpiši številko spirale in poglej, kaj ti najbolj ustreza.</p>
+  </section>
+  <form class="find" id="find" autocomplete="off">
+    <label for="q">Številka<br>spirale</label>
+    <input id="q" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="npr. 43" aria-label="Številka spirale">
+    <button type="submit" aria-label="Odpri izdelek"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </form>
+  <div class="find-msg" id="find-msg" aria-live="polite"></div>
+  <div class="filters"><div class="chips" id="chips" role="tablist"></div></div>
+  <div class="count" id="count" aria-live="polite"></div>
+  <div class="vm">
+    <div class="marquee"><b>FUELME</b><span>ALWAYS<br>WITHIN REACH</span></div>
+    <div class="glass" id="glass"></div>
+    <div class="tray">PREVZEM IZDELKA</div>
+  </div>
+  <div class="home-foot">Številka spirale je napisana pod izdelkom v avtomatu.<br><b>Dober trening!</b></div>
+</main>
+
+<!-- IZBIRA FITNESA -->
+<main class="view wrap" id="pick">
+  <div class="top"><div class="logo">FUELME<small>ALWAYS WITHIN REACH</small></div></div>
+  <section class="hero">
+    <h1>V katerem<br><em>fitnesu</em> si?</h1>
+    <p>Vpiši ime svojega fitnesa in ga izberi. Izbiro si zapomnimo za naslednjič.</p>
+  </section>
+  <form class="find" id="pk-form" autocomplete="off">
+    <label for="pk-q">Tvoj<br>fitnes</label>
+    <input id="pk-q" type="search" enterkeyhint="go" placeholder="npr. Fabrika" aria-label="Ime fitnesa" autocapitalize="words" spellcheck="false">
+    <button type="submit" aria-label="Izberi"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </form>
+  <div class="pk-head" id="pk-head"></div>
+  <div class="pk-list" id="pk-list" aria-live="polite"><div class="loading" style="color:rgba(255,255,255,.65)"><i></i>NALAGAM FITNESE</div></div>
+</main>
+
+<!-- DETAIL -->
+<article class="view wrap" id="detail">
+  <div class="bar" id="bar">
+    <button class="back" id="back" aria-label="Nazaj"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="bar-t" id="bar-t"></div>
+    <div class="bar-logo">FUELME</div>
+  </div>
+  <div id="dcontent"></div>
+</article>
+
+
+<!-- ADMIN -->
+<div id="admin" aria-modal="true" role="dialog" aria-label="Urejanje avtomatov">
+  <div class="fm-admin-top"><div class="logo">FUELME<small>ADMIN</small></div><div class="sp"></div><button class="fm-admin-x" id="fm-admin-close">Zapri</button></div>
+  <div class="fm-admin-wrap" id="fm-admin-body"></div>
+  <div class="fm-admin-save" id="fm-admin-save" hidden><div class="in">
+    <div class="st" id="fm-admin-status"><b>Ni sprememb</b>Vse je shranjeno</div>
+    <button class="fm-admin-btn pri" id="fm-admin-save-btn">Shrani</button>
+  </div></div>
+</div>
+<div class="sheet-bg" id="sheet-bg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Uredi mesto"><div class="grab"></div><div class="sh-in" id="sheet-in"></div><div class="sh-ft" id="sheet-ft"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+var DATA = __DATA__;
+
+/* ───── setup ───── */
+var P = DATA.products;
+var URL_LOC = (new URLSearchParams(location.search).get('loc') || '').toLowerCase();
+function savedLoc(){ try{ return localStorage.getItem('fuelme-loc')||''; }catch(e){ return ''; } }
+function saveLoc(v){ try{ localStorage.setItem('fuelme-loc',v); }catch(e){} }
+var PICKING = false;
+var MACHINE, SLOTS, BY_SPIRAL, GYM_NAME='';
+// Postavitev: seznam polic, vsaka polica = seznam [številka spirale, ID izdelka, (cena – neobvezno)]
+function setMachine(layout, name){
+  MACHINE = layout; GYM_NAME = name || '';
+  SLOTS = []; BY_SPIRAL = {};
+  MACHINE.forEach(function(sh){ sh.forEach(function(s){
+    if(!P[s[1]]) return;
+    var o={spiral:String(s[0]), id:s[1], price:(s[2]!=null && s[2]!=='' ? Number(s[2]) : P[s[1]].price)};
+    SLOTS.push(o); BY_SPIRAL[o.spiral]=o;
+  }); });
+}
+
+var ICONS = {
+  bolt:'<svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
+  drop:'<svg viewBox="0 0 24 24"><path d="M12 2.7l5.7 5.6a8 8 0 11-11.4 0z"/></svg>',
+  muscle:'<svg viewBox="0 0 24 24"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>',
+  shield:'<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  brain:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  snack:'<svg viewBox="0 0 24 24"><path d="M12 3c4 0 7 3.5 7 8.5S16 21 12 21s-7-4.5-7-9.5S8 3 12 3z"/><path d="M12 3v18"/></svg>',
+  battery:'<svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 11v2M10 11v2"/></svg>',
+  leaf:'<svg viewBox="0 0 24 24"><path d="M11 20A7 7 0 019.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.9-5.4 5.1-6"/></svg>',
+  cup:'<svg viewBox="0 0 24 24"><path d="M17 8h1a4 4 0 010 8h-1M3 8h14v9a4 4 0 01-4 4H7a4 4 0 01-4-4z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg>',
+  nocup:'<svg viewBox="0 0 24 24"><path d="M3 8h14v9a4 4 0 01-4 4H7a4 4 0 01-4-4z"/><path d="M2 2l20 20"/></svg>',
+  grid:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+  warn:'<svg viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+  chev:'<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>'
+};
+var FILTERS = [
+  {k:'all',  l:'Vse',            i:'grid',   f:function(p){return true;}},
+  {k:'pred', l:'Pred treningom', i:'bolt',   f:function(p){return p.when.indexOf('pred')>-1;}},
+  {k:'med',  l:'Med treningom',  i:'drop',   f:function(p){return p.when.indexOf('med')>-1;}},
+  {k:'po',   l:'Po treningu',    i:'muscle', f:function(p){return p.when.indexOf('po')>-1;}},
+  {k:'dan',  l:'Čez dan',        i:'shield', f:function(p){return p.when.indexOf('dan')>-1;}},
+  {k:'nocaf',l:'Brez kofeina',   i:'nocup',  f:function(p){return p.caffeine===0;}},
+  {k:'vegan',l:'Vegan',          i:'leaf',   f:function(p){return !!p.vegan;}}
+];
+var activeFilter = 'all';
+
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function price(p){return p==null?'':Number(p).toFixed(2).replace('.',',')+' €';}
+
+/* ───── HOME ───── */
+function buildHome(){
+  var g=document.getElementById('gym'); g.hidden=false; g.querySelector('span').textContent=GYM_NAME||'Izberi fitnes';
+  document.getElementById('chips').innerHTML = FILTERS.map(function(f){
+    return '<button class="chip'+(f.k===activeFilter?' on':'')+'" role="tab" data-k="'+f.k+'">'+ICONS[f.i]+esc(f.l)+'</button>';
+  }).join('');
+  document.getElementById('glass').innerHTML = MACHINE.map(function(sh){
+    var n=sh.length, h=n<=4?'100px':(n<=6?'86px':'74px');
+    return '<div class="shelf'+(n<=6?' wide':'')+'"><div class="slots" style="--n:'+n+';--h:'+h+'">'+sh.map(function(s){
+      var p=P[s[1]]; if(!p) return '<div class="slot empty" aria-label="Spirala '+s[0]+': prazno"><div class="ph"><span class="em-x">PRAZNO</span></div><div class="coil"></div><div class="tag"><b>'+s[0]+'</b></div><div class="pc">&nbsp;</div></div>'; var pr=BY_SPIRAL[String(s[0])].price;
+      return '<button class="slot" data-s="'+s[0]+'" aria-label="Spirala '+s[0]+': '+esc(p.eyebrow+' '+p.title)+'">'+
+        '<div class="ph">'+(p.novo?'<span class="nv">NOVO</span>':'')+'<img src="'+p.img+'" alt="" loading="lazy"></div>'+
+        '<div class="coil"></div>'+
+        '<div class="tag"><b>'+s[0]+'</b></div>'+(pr!=null?'<div class="pc">'+price(pr)+'</div>':'')+'</button>';
+    }).join('')+'</div><div class="edge"></div></div>';
+  }).join('');
+  applyFilter();
+}
+function applyFilter(){
+  var f=FILTERS.filter(function(x){return x.k===activeFilter;})[0];
+  var n=0, seen={};
+  document.querySelectorAll('.slot[data-s]').forEach(function(el){
+    var p=P[BY_SPIRAL[el.getAttribute('data-s')].id]; var ok=f.f(p);
+    el.classList.toggle('dim', activeFilter!=='all' && !ok);
+    el.classList.toggle('hit', activeFilter!=='all' && ok);
+    if(ok && !seen[p.id]){seen[p.id]=1;n++;}
+  });
+  document.querySelectorAll('.chip').forEach(function(c){c.classList.toggle('on',c.getAttribute('data-k')===activeFilter);});
+  document.getElementById('count').innerHTML = activeFilter==='all' ? '' :
+    (n ? '<b>'+n+'</b> '+(n===1?'izdelek':(n===2?'izdelka':(n<5?'izdelki':'izdelkov')))+' · '+esc(f.l.toLowerCase()) : 'V tem avtomatu ni izdelkov za ta filter.');
+}
+document.addEventListener('click',function(e){
+  var c=e.target.closest('.chip'); if(c){ activeFilter=c.getAttribute('data-k'); applyFilter(); return; }
+  var s=e.target.closest('.slot[data-s]'); if(s){ location.hash='#s'+s.getAttribute('data-s'); return; }
+  var n=e.target.closest('[data-go]'); if(n){ location.replace('#s'+n.getAttribute('data-go')); return; }
+});
+document.getElementById('find').addEventListener('submit',function(e){
+  e.preventDefault(); openSpiral(document.getElementById('q').value.trim());
+});
+document.getElementById('q').addEventListener('input',function(e){
+  var v=e.target.value.replace(/\D/g,''); e.target.value=v; document.getElementById('find-msg').textContent='';
+  if(v.length===2 && BY_SPIRAL[v]) openSpiral(v);
+});
+function openSpiral(v){
+  var msg=document.getElementById('find-msg');
+  if(!v){ msg.textContent='Vpiši številko spirale, npr. 43.'; return; }
+  if(!BY_SPIRAL[v]){
+    var empty=MACHINE.some(function(sh){return sh.some(function(x){return String(x[0])===v;});});
+    msg.textContent=empty?'Spirala '+v+' je trenutno prazna.':'Spirale '+v+' v tem avtomatu ni. Preveri številko pod izdelkom.'; return; }
+  document.getElementById('q').value=''; document.getElementById('q').blur(); location.hash='#s'+v;
+}
+
+/* ───── DETAIL ───── */
+function renderDetail(spiral){
+  var slot=BY_SPIRAL[spiral]; if(!slot){ location.hash=''; return; }
+  var p=P[slot.id], i=SLOTS.indexOf(slot);
+  var prev=SLOTS[i-1], next=SLOTS[i+1];
+  document.getElementById('bar-t').innerHTML='Spirala <span>'+esc(spiral)+'</span>';
+  document.title=p.eyebrow+' '+p.title+' · FuelMe';
+
+  var badges='';
+  if(p.vegan) badges+='<span class="badge vegan">'+ICONS.leaf+'Vegan</span>';
+  if(p.caffeine===0) badges+='<span class="badge nocaf">'+ICONS.nocup+'Brez kofeina</span>';
+  else if(p.caffeine) badges+='<span class="badge caf">'+ICONS.cup+p.caffeine+' mg kofeina</span>';
+  else if(p.cafText) badges+='<span class="badge caf">'+ICONS.cup+esc(p.cafText)+'</span>';
+  if(p.size) badges+='<span class="badge">'+esc(p.size)+'</span>';
+
+  var nut='';
+  if(p.nutrition){
+    var t=p.nutrition;
+    nut='<section class="nut"><h3>Hranilne vrednosti <small>povprečne vrednosti</small></h3><table class="nt"><thead><tr>'+
+      '';
+    var n=t.cols.length, hasPV=t.rows.some(function(r){return r[n-1];}), m=hasPV?n:n-1;
+    nut+=t.cols.slice(0,m).map(function(c,j){return '<th>'+esc(j===0?'':c)+'</th>';}).join('')+'</tr></thead><tbody>'+
+      t.rows.map(function(r){
+        var cls=(r[n]===1?'s':'')+(/^(Kofein|BCAA)/.test(r[0])&&!/^0 mg$/.test(r[m-1]||'')?' k':'');
+        return '<tr class="'+cls.trim()+'">'+r.slice(0,m).map(function(c){return '<td>'+esc(c==null?'':c)+'</td>';}).join('')+'</tr>';
+      }).join('')+'</tbody></table><p class="nt-note">'+(hasPV?'*PV = priporočen dnevni vnos za odrasle. ':'')+(t.amino?'Beljakovine so navedene kot proste aminokisline. ':'')+(t.note?esc(t.note):'')+'</p></section>';
+  }
+
+  document.getElementById('dcontent').innerHTML=
+    '<div class="stage">'+(p.novo?'<span class="nv">NOVO</span>':'')+
+            '<img src="'+p.img+'" alt="'+esc(p.eyebrow+' '+p.title)+'"></div>'+
+    '<div class="dbody">'+
+      '<div class="eyebrow">'+esc(p.eyebrow)+'</div>'+
+      '<h1 class="title">'+esc(p.title)+'</h1>'+
+      (p.sub&&p.sub.length?'<div class="sub">'+p.sub.map(esc).join('<br>')+'</div>':'')+
+      (badges?'<div class="badges">'+badges+'</div>':'')+
+      '<div class="price-row"><div class="lbl">Spirala<b><span>'+esc(spiral)+'</span></b></div>'+(slot.price!=null?'<div class="pr">'+price(slot.price)+'</div>':'')+'</div>'+
+      '<section class="when"><div class="k">Kdaj ga izbrati?</div><div class="v"><i>'+(ICONS[p.whenIcon]||ICONS.bolt)+'</i>'+esc(p.whenLabel)+'</div>'+
+        (p.kdaj?'<p>'+esc(p.kdaj)+'</p>':'')+'</section>'+
+      (p.opis?'<section class="sec"><h3>O izdelku</h3><p>'+esc(p.opis)+'</p></section>':'')+
+      (p.zakaj?'<section class="sec"><h3>Zakaj?</h3><p>'+esc(p.zakaj)+'</p></section>':'')+
+      (p.zaKoga?'<section class="sec"><h3>Za koga je primeren?</h3><p>'+esc(p.zaKoga)+'</p></section>':'')+
+      (p.opozorila?'<div class="warn">'+ICONS.warn+'<div><b>Opozorilo</b><p>'+esc(p.opozorila)+'</p></div></div>':'')+
+      (p.sestavine?'<details class="ing"><summary>Sestavine'+ICONS.chev+'</summary><p>'+esc(p.sestavine)+'</p></details>':'')+
+      (p.alergeni?'<div class="allerg"><b>Alergeni</b>'+esc(p.alergeni)+'</div>':'')+
+      (nut || '<div class="soon">Sestavine in hranilne vrednosti so navedene na embalaži izdelka.</div>')+
+      '<div class="pn">'+navBtn(prev,'pv')+navBtn(next,'nx')+'</div>'+
+      '<button class="cta" data-home>'+ICONS.grid+'Vsi izdelki v avtomatu</button>'+
+      '<p class="disc">Prehranska dopolnila niso nadomestilo za uravnoteženo in raznoliko prehrano ter zdrav način življenja.</p>'+
+    '</div>';
+}
+function navBtn(s,cls){
+  if(!s) return '<button class="'+cls+'" disabled></button>';
+  var p=P[s.id];
+  return '<button class="'+cls+'" data-go="'+s.spiral+'"><img src="'+p.img+'" alt=""><span>'+(cls==='pv'?'← ':'')+'Spirala '+s.spiral+(cls==='nx'?' →':'')+'<b>'+esc(p.title)+'</b></span></button>';
+}
+document.getElementById('back').addEventListener('click',goHome);
+document.addEventListener('click',function(e){ if(e.target.closest('[data-home]')) goHome(); });
+var cameFromHome=false;
+function goHome(){ if(cameFromHome){ history.back(); } else { location.hash=''; } }
+window.addEventListener('scroll',function(){ document.getElementById('bar').classList.toggle('scrolled',window.scrollY>8); },{passive:true});
+
+/* ───── ROUTER ───── */
+var homeScroll=0;
+function route(){
+  if(PICKING || !BY_SPIRAL) return;
+  var m=location.hash.match(/^#s(\d+)$/);
+  if(m){
+    if(document.getElementById('home').classList.contains('on')){ homeScroll=window.scrollY; cameFromHome=true; }
+    show('detail'); renderDetail(m[1]); window.scrollTo(0,0);
+  } else {
+    show('home'); document.title='FuelMe · Izdelki v avtomatu'; cameFromHome=false;
+    requestAnimationFrame(function(){ window.scrollTo(0,homeScroll); });
+  }
+}
+function show(id){ document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('on',v.id===id);}); }
+window.addEventListener('hashchange',route);
+
+/* Dostop do podatkov avtomatov na gostovanju. */
+const adminPage = /^\/admin(?:\/|$)/.test(location.pathname);
+async function requestJSON(url, options) {
+  const response = await fetch(url, options);
+  const result = await response.json();
+  if (!response.ok) throw new Error(response.status === 401 && result.error === 'auth' ? 'auth' : result.error || 'Strežnik ni dosegljiv.');
+  return result;
+}
+function adminRequest(action, data) {
+  return requestJSON('/admin/api.php?action=' + action, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json', 'X-CSRF-Token':AD.token || ''},
+    body: JSON.stringify(data)
+  });
+}
+const DB = {
+  getOne: id => requestJSON('/fitnesi.php?id='+encodeURIComponent(id), {signal:AbortSignal.timeout(5000)}),
+  listPublic: () => requestJSON('/fitnesi.php', {signal:AbortSignal.timeout(5000)}),
+  list: () => requestJSON('/admin/api.php?action=list'),
+  save: (token,row) => adminRequest('save', row),
+  remove: (token,id) => adminRequest('delete', {id:id,revision:AD.cur.revision}),
+  login: (username,password) => adminRequest('login', {username,password})
+};
+
+/* ───── zagon javne strani ───── */
+function startApp(){
+  if(URL_LOC) loadMachine(URL_LOC, false);
+  else openPicker();
+}
+var loadingGym=false;
+async function loadMachine(id, selected){
+  if(loadingGym) return;
+  loadingGym=true;
+  try {
+    var row=await DB.getOne(id);
+    if(!row){
+      if(savedLoc()===id) saveLoc('');
+      toast('Ta fitnes ni več na voljo. Izberi fitnes s seznama.');
+      return openPicker();
+    }
+    saveLoc(id);
+    if(selected){
+      URL_LOC=id;
+      history.replaceState(null,'','/?loc='+encodeURIComponent(id));
+      activeFilter='all';
+    }
+    setMachine(row.layout,row.name);
+    PICKING=false;
+    buildHome();
+    route();
+  } catch (error) {
+    toast('Avtomata trenutno ni mogoče naložiti. Poskusi znova.');
+    return openPicker();
+  } finally {
+    loadingGym=false;
+  }
+}
+
+/* ───── izbira fitnesa ───── */
+var GYM_LIST=null;
+async function openPicker(){
+  PICKING=true; show('pick'); window.scrollTo(0,0); document.title='FuelMe · Izberi fitnes';
+  GYM_LIST=null; PK_RESULTS=[];
+  document.getElementById('pk-head').textContent='';
+  var list=document.getElementById('pk-list'), q=document.getElementById('pk-q');
+  q.value='';
+  list.innerHTML='<div class="pk-empty">Nalagam fitnese …</div>';
+  try {
+    GYM_LIST=await DB.listPublic();
+    renderPicker(q.value);
+  } catch (error) {
+    list.innerHTML='<div class="pk-empty">Seznama fitnesov ni bilo mogoče naložiti. <button type="button" id="pk-retry">Poskusi znova</button></div>';
+  }
+}
+function norm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim(); }
+var PK_RESULTS=[];
+function renderPicker(raw){
+  if(!GYM_LIST) return;
+  var cur=URL_LOC||savedLoc(), q=norm(raw), head=document.getElementById('pk-head'), list=document.getElementById('pk-list');
+  if(!GYM_LIST.length){
+    PK_RESULTS=[];
+    head.textContent='';
+    list.innerHTML='<div class="pk-empty">Trenutno še ni dodanih fitnesov.</div>';
+    return;
+  }
+  if(!q){
+    var last=GYM_LIST.filter(function(r){return r.id===cur;});
+    PK_RESULTS=last.length?last:(GYM_LIST.length===1?GYM_LIST:[]);
+    head.textContent=last.length?'Zadnji izbrani':(PK_RESULTS.length?'Izberi fitnes':'');
+    list.innerHTML=PK_RESULTS.length?pkItem(PK_RESULTS[0],[],last.length>0):'<div class="pk-empty">Začni tipkati ime fitnesa – pokazali ti bomo ujemanja.</div>';
+    return;
+  }
+  var words=q.split(' ');
+  var scored=GYM_LIST.map(function(r){
+    var n=norm(r.name||r.id)+' '+norm(r.id); var sc=0;
+    for(var i=0;i<words.length;i++){ var w=words[i], at=n.indexOf(w); if(at<0) return null;
+      sc+= (at===0?0:(n.charAt(at-1)===' '?1:3)); }
+    return {r:r,sc:sc,len:(r.name||r.id).length};
+  }).filter(Boolean).sort(function(a,b){ return a.sc-b.sc || a.len-b.len; }).slice(0,6);
+  PK_RESULTS=scored.map(function(x){return x.r;});
+  head.textContent=scored.length?(scored.length===1?'Najden fitnes':'Najdeni fitnesi'):'';
+  list.innerHTML=scored.length?scored.map(function(x){return pkItem(x.r,words,x.r.id===cur);}).join(''):
+    '<div class="pk-empty">Ne najdemo fitnesa »'+esc(raw.trim())+'«.<br>Preveri ime ali skeniraj QR kodo na avtomatu.</div>';
+}
+function hilite(name,words){
+  if(!words||!words.length) return esc(name);
+  var n=norm(name).length===name.length?norm(name):null; // poudarimo le, ko se dolžini ujemata
+  if(!n) return esc(name);
+  var marks=new Array(name.length).fill(false);
+  words.forEach(function(w){ var at=n.indexOf(w); if(at>-1) for(var i=at;i<at+w.length;i++) marks[i]=true; });
+  var out='',open=false;
+  for(var i=0;i<name.length;i++){ if(marks[i]&&!open){out+='<mark>';open=true;} if(!marks[i]&&open){out+='</mark>';open=false;} out+=esc(name.charAt(i)); }
+  return out+(open?'</mark>':'');
+}
+function pkItem(r,words,isCur){
+  var n=r.name||r.id;
+  return '<button class="pk-it'+(isCur?' cur':'')+'" data-gym="'+esc(r.id)+'"><i>'+esc(n.charAt(0).toUpperCase())+'</i><span>'+hilite(n,words)+(isCur?'<small>Tvoj zadnji izbrani fitnes</small>':'')+'</span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>';
+}
+document.getElementById('pk-list').addEventListener('click',function(e){
+  if(e.target.closest('#pk-retry')){ openPicker(); return; }
+  var b=e.target.closest('[data-gym]');
+  if(b) loadMachine(b.getAttribute('data-gym'), true);
+});
+document.getElementById('pk-q').addEventListener('input',function(e){ renderPicker(e.target.value); });
+document.getElementById('pk-form').addEventListener('submit',function(e){
+  e.preventDefault(); var q=document.getElementById('pk-q');
+  if(PK_RESULTS.length && (q.value.trim() || PK_RESULTS.length===1)){ q.blur(); loadMachine(PK_RESULTS[0].id, true); }
+  else { try{q.focus();}catch(er){} }
+});
+document.getElementById('gym').addEventListener('click',function(){ openPicker(); });
+
+/* ═════════════ ADMIN ═════════════ */
+var AD = { token:null, email:'', list:[], cur:null, dirty:false, editShelf:-1, editIdx:-1, pick:null };
+
+function toast(msg){ var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(function(){t.classList.remove('on');},2200); }
+function slugify(s){ return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40); }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function pageUrl(id){ return location.origin+'/?loc='+encodeURIComponent(id); }
+
+async function openAdmin(){
+  document.title='FuelMe · Administracija avtomatov';
+  document.getElementById('admin').classList.add('on');
+  document.body.style.overflow='hidden';
+  try {
+    const session = await requestJSON('/admin/api.php?action=session');
+    AD.token=session.token; AD.email=session.username;
+    if (session.username) loadList(); else renderLogin();
+  } catch (error) { renderLogin(error.message); }
+}
+function closeAdmin(){
+  if (!AD.dirty || askDiscard()) location.assign('/');
+}
+var discardArmed=false;
+function askDiscard(){
+  if(discardArmed){ discardArmed=false; AD.dirty=false; return true; }
+  discardArmed=true; toast('Imaš neshranjene spremembe – stisni še enkrat za zapiranje'); setTimeout(function(){discardArmed=false;},3000); return false;
+}
+
+function renderLogin(err){
+  document.getElementById('fm-admin-save').hidden=true;
+  document.getElementById('fm-admin-body').innerHTML=
+    '<div class="fm-admin-card"><div class="fm-admin-h">Prijava</div><p class="fm-admin-p">Za urejanje izdelkov v avtomatih se prijavi s svojim admin računom.</p>'+
+    '<form id="fm-admin-login" autocomplete="on">'+
+    '<label class="fm-admin-lbl" for="fm-admin-email">Uporabniško ime</label><input class="fm-admin-in" id="fm-admin-email" type="text" autocomplete="username" required value="'+esc(AD.email)+'">'+
+    '<label class="fm-admin-lbl" for="fm-admin-pass">Geslo</label><input class="fm-admin-in" id="fm-admin-pass" type="password" autocomplete="current-password" required>'+
+    '<button class="fm-admin-btn pri full" type="submit" id="fm-admin-login-btn">Prijava</button><div class="fm-admin-err" id="fm-admin-err">'+esc(err||'')+'</div></form>'+
+    '</div>';
+  document.getElementById('fm-admin-login').addEventListener('submit',function(e){
+    e.preventDefault(); var b=document.getElementById('fm-admin-login-btn'); b.disabled=true; b.textContent='Prijavljam …';
+    DB.login(document.getElementById('fm-admin-email').value.trim(),document.getElementById('fm-admin-pass').value)
+      .then(function(s){ AD.token=s.token; AD.email=s.username; loadList(); })
+      .catch(function(er){ b.disabled=false; b.textContent='Prijava'; document.getElementById('fm-admin-err').textContent=/invalid/i.test(er.message)?'Napačno uporabniško ime ali geslo.':er.message; });
+  });
+}
+async function logout(){
+  try { await adminRequest('logout', {}); location.reload(); }
+  catch (error) { if(!authFail(error)) toast(error.message); }
+}
+function authFail(error){
+  if (error.message !== 'auth') return false;
+  location.reload(); return true;
+}
+
+function loadList(selectId){
+  document.getElementById('fm-admin-body').innerHTML='<div class="loading"><i></i>NALAGAM FITNESE</div>';
+  DB.list(AD.token).then(function(rows){
+    AD.list=rows;
+    var want=selectId || (AD.cur&&AD.cur.id);
+    var row=want?rows.filter(function(r){return r.id===want;})[0]:null;
+    AD.cur=row?clone(row):null; AD.dirty=false; renderEditor();
+  }).catch(function(er){ if(!authFail(er)) document.getElementById('fm-admin-body').innerHTML='<div class="fm-admin-card"><div class="fm-admin-h">Napaka</div><p class="fm-admin-p">Povezava z bazo ni uspela ('+esc(er.message)+'). Preveri internet in poskusi znova.</p><button class="fm-admin-btn sec full" onclick="loadList()">Poskusi znova</button></div>'; });
+}
+
+function dupSpirals(layout){
+  var seen={},d={}; layout.forEach(function(sh){sh.forEach(function(s){var k=String(s[0]); if(seen[k]) d[k]=1; seen[k]=1;});}); return d;
+}
+function adHeader(){
+  return '<div class="fm-admin-card"><div class="fm-admin-row" style="justify-content:space-between"><div class="fm-admin-h">Fitnesi</div><button class="fm-admin-mini" style="background:var(--bg);color:var(--text)" onclick="logout()">Odjava</button></div>'+
+    '<p class="fm-admin-p">Prijavljen: <b>'+esc(AD.email)+'</b>'+'</p></div>';
+}
+function gymMeta(r){
+  var n=0,sh=(r.layout||[]).length; (r.layout||[]).forEach(function(x){x.forEach(function(y){ if(P[y[1]]) n++; });});
+  var t=n+' '+(n===1?'izdelek':(n===2?'izdelka':(n<5&&n>0?'izdelki':'izdelkov')))+' · '+sh+' '+(sh===1?'polica':(sh===2?'polici':(sh<5&&sh>0?'police':'polic')));
+  if(r.updated_at){ var d=new Date(r.updated_at); if(!isNaN(d)) t+=' · urejeno '+d.getDate()+'. '+(d.getMonth()+1)+'.'; }
+  return t;
+}
+function renderGymList(q){
+  document.getElementById('fm-admin-save').hidden=true;
+  var h=adHeader()+
+    '<div class="fm-admin-gs"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="fm-admin-gs" type="search" placeholder="Išči fitnes po imenu …" autocomplete="off" value="'+esc(q||'')+'"></div>'+
+    '<button class="fm-admin-btn pri full" id="fm-admin-new" style="margin:12px 0 16px">+ Nov fitnes</button>'+
+    '<div id="fm-admin-glist"></div>';
+  document.getElementById('fm-admin-body').innerHTML=h;
+  document.getElementById('fm-admin-new').addEventListener('click',newGym);
+  var inp=document.getElementById('fm-admin-gs');
+  inp.addEventListener('input',function(){ fillGymList(inp.value); });
+  document.getElementById('fm-admin-glist').addEventListener('click',function(e){
+    var b=e.target.closest('[data-open]'); if(!b) return;
+    var r=AD.list.filter(function(x){return x.id===b.getAttribute('data-open');})[0];
+    if(r){ AD.cur=clone(r); AD.dirty=false; renderEditor(); document.getElementById('admin').scrollTop=0; }
+  });
+  fillGymList(q||'');
+}
+function fillGymList(q){
+  var el=document.getElementById('fm-admin-glist'); if(!el) return;
+  if(!AD.list.length){ el.innerHTML='<div class="fm-admin-card"><div class="fm-admin-h" style="font-size:22px">Še ni fitnesov</div><p class="fm-admin-p">Klikni <b>+ Nov fitnes</b> in vpiši ime. Za začetek se kopira privzeta postavitev avtomata, ki jo potem prilagodiš.</p></div>'; return; }
+  var words=norm(q).split(' ').filter(Boolean);
+  var rows=AD.list.filter(function(r){ var n=norm(r.name||r.id); return words.every(function(w){return n.indexOf(w)>-1;}); })
+    .sort(function(a,b){ return (a.name||a.id).localeCompare(b.name||b.id,'sl'); });
+  el.innerHTML='<div class="fm-admin-gcount">'+(words.length?rows.length+' od '+AD.list.length:AD.list.length)+' '+(AD.list.length===1?'fitnes':(AD.list.length===2?'fitnesa':(AD.list.length<5?'fitnesi':'fitnesov')))+'</div>'+
+    (rows.length?rows.map(function(r){ var n=r.name||r.id;
+      return '<button class="fm-admin-gym" data-open="'+esc(r.id)+'"><i>'+esc(n.charAt(0).toUpperCase())+'</i><span>'+hilite(n,words)+'<small>'+esc(gymMeta(r))+'</small></span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>';
+    }).join(''):'<div class="fm-admin-card"><p class="fm-admin-p" style="margin:0">Ni fitnesa »'+esc(q.trim())+'«.</p></div>');
+}
+function backToList(){
+  if(AD.dirty && !confirmSwitch()) return;
+  AD.cur=null; AD.dirty=false; closeSheet(); renderGymList(''); document.getElementById('admin').scrollTop=0;
+}
+function renderEditor(){
+  if(!AD.cur) return renderGymList('');
+  var h='<button class="fm-admin-back" id="fm-admin-back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Vsi fitnesi</button>';
+  {
+    var c=AD.cur, d=dupSpirals(c.layout);
+    h+='<div class="fm-admin-card"><div class="fm-admin-h" style="font-size:30px;overflow-wrap:anywhere">'+esc(c.name||c.id)+'</div><p class="fm-admin-p" style="margin-bottom:4px">'+esc(gymMeta(c))+'</p>'+
+       '<label class="fm-admin-lbl" for="fm-admin-name">Ime fitnesa (prikazano na strani)</label>'+
+       '<input class="fm-admin-in" id="fm-admin-name" value="'+esc(c.name||'')+'">'+
+       '<p class="fm-admin-p">Člani ta fitnes najdejo tako, da na strani vpišejo njegovo ime.</p></div>';
+    c.layout.forEach(function(sh,si){
+      h+='<div class="fm-admin-shelf"><div class="fm-admin-sh-h"><b>Polica '+(si+1)+'<span>'+sh.length+' '+(sh.length===1?'mesto':(sh.length===2?'mesti':(sh.length<5?'mesta':'mest')))+'</span></b>'+
+         '<button data-delshelf="'+si+'">Odstrani polico</button></div><div class="fm-admin-tiles">'+
+         sh.map(function(s,i){ var p=P[s[1]]; var pr=(s[2]!=null&&s[2]!=='')?Number(s[2]):(p&&p.price);
+           return '<button class="fm-admin-tile'+(d[String(s[0])]?' dup':'')+'" data-tile="'+si+':'+i+'">'+(p?'<img src="'+p.img+'" alt="">':'<span class="fm-admin-empty">PRAZNO</span>')+'<b>'+esc(s[0])+'</b><s>'+(p&&pr!=null?price(pr):'—')+'</s></button>'; }).join('')+
+         '<button class="fm-admin-tile add" data-addslot="'+si+'"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Mesto</button></div></div>';
+    });
+    h+='<button class="fm-admin-addshelf" id="fm-admin-addshelf">+ Dodaj polico</button>'+
+       '<button class="fm-admin-btn dang full" id="fm-admin-delgym">Izbriši ta fitnes</button>';
+    document.getElementById('fm-admin-save').hidden=false;
+  }
+  document.getElementById('fm-admin-body').innerHTML=h;
+  updateStatus();
+  bindEditor();
+}
+function updateStatus(){
+  var st=document.getElementById('fm-admin-status'); if(!st) return;
+  var d=AD.cur?Object.keys(dupSpirals(AD.cur.layout)):[];
+  st.className='st'+(AD.dirty?' dirty':'');
+  st.innerHTML=d.length?'<b style="color:#c0392b">Podvojena spirala: '+esc(d.join(', '))+'</b>Popravi pred shranjevanjem':(AD.dirty?'<b>Neshranjene spremembe</b>Stisni Shrani, da jih objaviš':'<b>Ni sprememb</b>Vse je shranjeno');
+  document.getElementById('fm-admin-save-btn').disabled=!AD.dirty||d.length>0;
+}
+function markDirty(){ AD.dirty=true; updateStatus(); }
+function bindEditor(){
+  if(!AD.cur) return;
+  document.getElementById('fm-admin-back').addEventListener('click',backToList);
+  document.getElementById('fm-admin-name').addEventListener('input',function(e){ AD.cur.name=e.target.value; markDirty(); });
+  document.getElementById('fm-admin-addshelf').addEventListener('click',function(){ AD.cur.layout.push([]); markDirty(); renderEditor(); window.scrollTo(0,document.body.scrollHeight); });
+  document.getElementById('fm-admin-delgym').addEventListener('click',delGym);
+  document.querySelectorAll('[data-tile]').forEach(function(b){ b.addEventListener('click',function(){ var a=b.getAttribute('data-tile').split(':'); openSlot(+a[0],+a[1]); }); });
+  document.querySelectorAll('[data-addslot]').forEach(function(b){ b.addEventListener('click',function(){ openSlot(+b.getAttribute('data-addslot'),-1); }); });
+  document.querySelectorAll('[data-delshelf]').forEach(function(b){ b.addEventListener('click',function(){
+    var si=+b.getAttribute('data-delshelf');
+    if(AD.cur.layout[si].length && b.getAttribute('data-armed')!=='1'){ b.setAttribute('data-armed','1'); b.textContent='Res odstranim?'; setTimeout(function(){ if(b.isConnected){b.removeAttribute('data-armed'); b.textContent='Odstrani polico';} },3000); return; }
+    AD.cur.layout.splice(si,1); markDirty(); renderEditor();
+  }); });
+}
+var switchArmed=false;
+function confirmSwitch(){ if(switchArmed){switchArmed=false;return true;} switchArmed=true; toast('Neshranjene spremembe! Izberi še enkrat za zamenjavo.'); setTimeout(function(){switchArmed=false;},3000); return false; }
+
+function newGym(){
+  openSheet(
+    '<div class="fm-admin-h" style="font-size:24px;margin-top:8px">Nov fitnes</div>'+
+    '<label class="fm-admin-lbl" for="ng-name">Ime fitnesa</label><input class="fm-admin-in" id="ng-name" placeholder="npr. Bunker Gym">'+
+
+    '<label class="fm-admin-lbl" for="ng-from">Začetna postavitev</label><select class="fm-admin-in" id="ng-from">'+
+      '<option value="__default">Kopija privzetega avtomata</option>'+
+      AD.list.map(function(r){return '<option value="'+esc(r.id)+'">Kopija: '+esc(r.name||r.id)+'</option>';}).join('')+
+      '<option value="__empty">Prazen avtomat</option></select>'+
+    '<div class="fm-admin-err" id="ng-err"></div>',
+    '<button class="fm-admin-btn sec" onclick="closeSheet()">Prekliči</button><button class="fm-admin-btn pri" id="ng-ok">Ustvari</button>'
+  );
+  var nm=document.getElementById('ng-name');
+  setTimeout(function(){nm.focus();},250);
+  document.getElementById('ng-ok').addEventListener('click',function(){
+    var err=document.getElementById('ng-err'), v=slugify(nm.value);
+    if(!nm.value.trim()){ err.textContent='Vpiši ime fitnesa.'; return; }
+    if(!v){ err.textContent='Ime mora vsebovati vsaj eno črko ali številko.'; return; }
+    if(AD.list.some(function(r){return r.id===v || norm(r.name)===norm(nm.value);})){ err.textContent='Fitnes s tem imenom že obstaja.'; return; }
+    var f=document.getElementById('ng-from').value, lay;
+    if(f==='__empty') lay=[[]]; else if(f==='__default') lay=clone(DATA.machines['default']); else lay=clone(AD.list.filter(function(r){return r.id===f;})[0].layout);
+    var row={id:v,name:nm.value.trim(),layout:lay};
+    var b=this; b.disabled=true;
+    DB.save(AD.token,row).then(function(){ closeSheet(); toast('Fitnes ustvarjen'); AD.cur=null; loadList(v); })
+      .catch(function(er){ b.disabled=false; if(!authFail(er)) err.textContent='Ni uspelo: '+er.message; });
+  });
+}
+function delGym(){
+  var c=AD.cur;
+  openSheet('<div class="fm-admin-h" style="font-size:24px;margin-top:8px">Izbrišem '+esc(c.name||c.id)+'?</div><p class="fm-admin-p">QR koda za ta fitnes bo potem odprla izbiro lokacije. Tega ni mogoče razveljaviti.</p>',
+    '<button class="fm-admin-btn sec" onclick="closeSheet()">Prekliči</button><button class="fm-admin-btn dang" id="dg-ok">Izbriši</button>');
+  document.getElementById('dg-ok').addEventListener('click',function(){
+    DB.remove(AD.token,c.id).then(function(){ closeSheet(); toast('Fitnes izbrisan'); AD.cur=null; loadList(); }).catch(function(er){ if(!authFail(er)) toast('Ni uspelo: '+er.message); });
+  });
+}
+
+/* ───── urejanje enega mesta ───── */
+var PICK_GROUPS = null;
+function productGroups(){
+  if(PICK_GROUPS) return PICK_GROUPS;
+  var g={}; Object.keys(P).sort().forEach(function(k){ var p=P[k]; var n=p.brand||'Ostalo'; (g[n]=g[n]||[]).push(p); });
+  PICK_GROUPS=g; return g;
+}
+function openSlot(si,idx){
+  AD.editShelf=si; AD.editIdx=idx;
+  var isNew=idx<0, s=isNew?null:AD.cur.layout[si][idx];
+  var sugg=''; if(isNew){ var sh=AD.cur.layout[si]; var last=sh.length?Number(sh[sh.length-1][0]):((si+1)*10); sugg=isFinite(last)?String(last+1):''; }
+  AD.pick=s?s[1]:null;
+  var groups=productGroups();
+  openSheet(
+    '<div class="fm-admin-h" style="font-size:24px;margin-top:8px">'+(isNew?'Novo mesto':'Spirala '+esc(s[0]))+' · polica '+(si+1)+'</div>'+
+    '<div class="fm-admin-row" style="margin-top:4px">'+
+      '<div style="flex:1"><label class="fm-admin-lbl" for="sl-num">Številka spirale</label><input class="fm-admin-in" id="sl-num" inputmode="numeric" value="'+esc(s?s[0]:sugg)+'"></div>'+
+      '<div style="flex:1"><label class="fm-admin-lbl" for="sl-price">Cena (€)</label><input class="fm-admin-in" id="sl-price" inputmode="decimal" placeholder="privzeto"></div>'+
+    '</div>'+
+    '<label class="fm-admin-lbl">Izdelek</label><div class="pick-cur" id="pick-cur"></div>'+
+    '<input class="fm-admin-in" id="pick-q" placeholder="Išči izdelek (npr. nocco, mango) …" style="margin-top:10px" autocomplete="off">'+
+    '<div class="pick-list" id="pick-list">'+
+      Object.keys(groups).map(function(b){ return '<div class="pick-grp"><div class="pick-g">'+esc(b)+'</div>'+groups[b].map(function(p){
+        return '<button class="pick-it" data-pid="'+p.id+'" data-q="'+esc((p.brand+' '+p.eyebrow+' '+p.title+' '+(p.sub||[]).join(' ')).toLowerCase())+'"><img src="'+p.img+'" alt="" loading="lazy"><span>'+esc(p.title)+'<small>'+esc(p.eyebrow)+'</small></span><em>'+(p.price!=null?price(p.price):'')+'</em></button>'; }).join('')+'</div>'; }).join('')+
+    '</div><div class="fm-admin-err" id="sl-err"></div>',
+    (isNew?'':'<button class="fm-admin-btn dang" id="sl-del" title="Odstrani spiralo s police">Odstrani</button>')+'<button class="fm-admin-btn sec" id="sl-empty">Prazna</button><button class="fm-admin-btn pri" id="sl-ok">'+(isNew?'Dodaj':'Končano')+'</button>'
+  );
+  var pin=document.getElementById('sl-price');
+  if(s && s[2]!=null && s[2]!=='') pin.value=String(s[2]).replace('.',',');
+  function showCur(){
+    var p=AD.pick&&P[AD.pick], el=document.getElementById('pick-cur');
+    el.innerHTML=p?'<img src="'+p.img+'" alt=""><div>Izbrano<b>'+esc(p.eyebrow+' – '+p.title)+'</b></div>':'<div>Še ni izbran.<b>Izberi izdelek s seznama spodaj</b></div>';
+    pin.placeholder=p&&p.price!=null?'privzeto '+price(p.price):'npr. 2,50';
+    document.querySelectorAll('.pick-it').forEach(function(b){ b.classList.toggle('sel',b.getAttribute('data-pid')===AD.pick); });
+  }
+  showCur();
+  document.getElementById('pick-list').addEventListener('click',function(e){ var b=e.target.closest('.pick-it'); if(!b) return; AD.pick=b.getAttribute('data-pid'); showCur(); });
+  document.getElementById('pick-q').addEventListener('input',function(e){
+    var q=e.target.value.toLowerCase().trim().split(/\s+/);
+    document.querySelectorAll('.pick-grp').forEach(function(g){ var any=false;
+      g.querySelectorAll('.pick-it').forEach(function(b){ var t=b.getAttribute('data-q'); var ok=q.every(function(w){return t.indexOf(w)>-1;}); b.style.display=ok?'':'none'; if(ok) any=true; });
+      g.style.display=any?'':'none'; });
+  });
+  document.getElementById('sl-ok').addEventListener('click',function(){
+    var err=document.getElementById('sl-err'), num=document.getElementById('sl-num').value.trim().replace(/\D/g,'');
+    var pv=pin.value.trim().replace(',','.');
+    if(!num){ err.textContent='Vpiši številko spirale.'; return; }
+    if(!AD.pick){ err.textContent='Izberi izdelek.'; return; }
+    if(pv && !(isFinite(Number(pv)) && Number(pv)>=0)){ err.textContent='Cena ni pravilna (npr. 2,50).'; return; }
+    var taken=false; AD.cur.layout.forEach(function(sh,a){ sh.forEach(function(x,b){ if(String(x[0])===num && !(a===si && b===idx)) taken=true; }); });
+    if(taken){ err.textContent='Spirala '+num+' je že uporabljena.'; return; }
+    var entry=[Number(num),AD.pick]; if(pv) entry.push(Math.round(Number(pv)*100)/100);
+    if(isNew) AD.cur.layout[si].push(entry); else AD.cur.layout[si][idx]=entry;
+    markDirty(); closeSheet(); renderEditor();
+  });
+  document.getElementById('sl-empty').addEventListener('click',function(){
+    var err=document.getElementById('sl-err'), num=document.getElementById('sl-num').value.trim().replace(/\D/g,'');
+    if(!num){ err.textContent='Vpiši številko spirale.'; return; }
+    var taken=false; AD.cur.layout.forEach(function(sh,a){ sh.forEach(function(x,b){ if(String(x[0])===num && !(a===si && b===idx)) taken=true; }); });
+    if(taken){ err.textContent='Spirala '+num+' je že uporabljena.'; return; }
+    var entry=[Number(num),null];
+    if(isNew) AD.cur.layout[si].push(entry); else AD.cur.layout[si][idx]=entry;
+    markDirty(); closeSheet(); renderEditor();
+  });
+  var del=document.getElementById('sl-del');
+  if(del) del.addEventListener('click',function(){ AD.cur.layout[si].splice(idx,1); markDirty(); closeSheet(); renderEditor(); });
+}
+
+function openSheet(body,foot){
+  document.getElementById('sheet-in').innerHTML=body; document.getElementById('sheet-ft').innerHTML=foot;
+  document.getElementById('sheet-in').scrollTop=0;
+  document.getElementById('sheet-bg').classList.add('on'); requestAnimationFrame(function(){ document.getElementById('sheet').classList.add('on'); });
+}
+function closeSheet(){ document.getElementById('sheet').classList.remove('on'); document.getElementById('sheet-bg').classList.remove('on'); }
+document.getElementById('sheet-bg').addEventListener('click',closeSheet);
+
+function saveCur(){
+  var b=document.getElementById('fm-admin-save-btn'); b.disabled=true; b.textContent='Shranjujem …';
+  var row={id:AD.cur.id,name:(AD.cur.name||'').trim(),layout:AD.cur.layout,revision:AD.cur.revision};
+  DB.save(AD.token,row).then(function(saved){
+    row=saved; b.textContent='Shrani'; AD.dirty=false; toast('Shranjeno ✓ – stran je posodobljena');
+    var i=AD.list.findIndex(function(r){return r.id===row.id;}); if(i>-1) AD.list[i]=clone(row);
+    AD.cur=clone(row); renderEditor();
+  }).catch(function(er){ b.textContent='Shrani'; b.disabled=false; if(!authFail(er)) toast('Shranjevanje ni uspelo: '+er.message); });
+}
+document.getElementById('fm-admin-save-btn').addEventListener('click',saveCur);
+document.getElementById('fm-admin-close').addEventListener('click',closeAdmin);
+
+if (adminPage) openAdmin(); else startApp();
+</script>
+</body>
+</html>

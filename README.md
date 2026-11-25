@@ -29,3 +29,24 @@
 └── podatkovna-baza/
     └── migracije/              # SQL za strukturo baze MariaDB
 ```
+
+## FuelMe Informator
+
+Mapa [informator/](informator/) vsebuje spletni prikaz izdelkov in urejanje avtomatov
+za [avtomati.fuelme.si](https://avtomati.fuelme.si/).
+
+- `informator/vir/` vsebuje predlogo, katalog izdelkov in skripto za sestavljanje.
+- `informator/stran/` vsebuje sestavljeno stran, slike in PHP za objavo.
+- Navodila za cPanel in prijavo so v [NAMESTITEV.txt](informator/NAMESTITEV.txt).
+
+Sestavljanje in lokalni predogled iz korena repozitorija:
+
+```sh
+python3 informator/vir/sestavi.py
+mkdir -p informator/.local
+FUELME_ADMIN_CONFIG="$PWD/informator/.local/admin-config.php" php -S 127.0.0.1:8766 -t informator/stran
+```
+
+Za lokalno prijavo na `/admin/` potrebuješ v navedeni zasebni datoteki PHP tabelo
+z vrednostma `username` in `password_hash`. Geslo zgosti s PHP funkcijo `password_hash()`.
+Lokalna konfiguracija in shranjene postavitve so zunaj spletne mape.

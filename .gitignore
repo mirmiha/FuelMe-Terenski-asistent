@@ -1,0 +1,5 @@
+.DS_Store
+/informator/.local/
+/informator/fuelme-admin-config.php
+/informator/fuelme-informator-private/
+__pycache__/

@@ -1,0 +1,21 @@
+FuelMe Informator — namestitev na avtomati.fuelme.si
+
+V ločeni spletni mapi poddomene razširi arhiv dist.zip.
+V korenu morajo biti index.html, fitnesi.php in mapi admin/ ter img/.
+Gostovanje mora izvajati PHP 8.1 ali novejši in imeti vključen HTTPS.
+
+Administracija je na /admin/. Uporablja obstoječe uporabniško ime in geslo glavnega FuelMe admina.
+PHP mora imeti dostop do zasebne datoteke /home/fuelme81/fuelme-admin-config.php.
+Če je datoteka drugje, nastavi okoljsko spremenljivko FUELME_ADMIN_CONFIG na dejansko pot.
+Poleg te datoteke mora obstajati za PHP zapisljiva mapa fuelme-informator-private/ ali dovoljenje za njeno ustvarjanje.
+V njej sta fitnesi.json in kopija stanja pred zadnjim shranjevanjem, fitnesi-prejsnje.json.
+
+Pri posodobitvi razširi celoten dist.zip v obstoječo spletno mapo poddomene.
+Ko stran prvič naloži seznam fitnesov, doda Fabriko, Bunker Gym, LevelUp in BinGym
+s privzeto postavitvijo. Če katera od teh lokacij že obstaja, ohrani njeno postavitev.
+V /admin/ odpri fitnes, klikni mesto na polici, uredi izdelek in ceno ter shrani spremembe.
+Za skupno QR-kodo uporabi https://avtomati.fuelme.si/. Za povezavo do posameznega fitnesa
+uporabi /?loc=oznaka-fitnesa.
+
+Za spremembe kataloga uredi vir/izdelki.json in slike v stran/img/.
+Zaženi python3 vir/sestavi.py iz mape informator ter ponovno objavi vsebino mape stran/.
