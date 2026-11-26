@@ -94,8 +94,21 @@ function setup({ search = '', saved = '', rows = [], fail = false, delayed = fal
   assert.equal(returning.visible('pick'), true);
   assert.equal(returning.visible('home'), false);
   assert.equal(returning.location.search, '');
-  assert.equal(returning.element('pk-head').textContent, 'Zadnji izbrani');
-  assert.match(returning.element('pk-list').innerHTML, /data-gym="fabrika"/);
+  const lastCard = returning.element('pk-last');
+  assert.match(lastCard.innerHTML, /Nazadnje izbran/);
+  assert.match(lastCard.innerHTML, /data-gym="fabrika"/);
+  assert.equal(returning.element('pk-go').hidden, true);
+  returning.type('bunker');
+  assert.equal(lastCard.innerHTML, '');
+  assert.equal(returning.element('pk-go').hidden, false);
+  returning.type('');
+  assert.match(lastCard.innerHTML, /data-gym="fabrika"/);
+  lastCard.events.click({
+    target: {closest: () => ({getAttribute: () => 'fabrika'})}
+  });
+  await tick();
+  assert.equal(returning.visible('home'), true);
+  assert.equal(returning.location.search, '?loc=fabrika');
   const stale = setup({search: '?loc=deleted', saved: 'deleted', rows: [fabrik]});
   await tick();
   assert.equal(stale.visible('pick'), true);

@@ -5,7 +5,7 @@ Po spremembi izdelkov v izdelki.json zaženi ta skript in ponovno objavi mapo st
 import json, os
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 d = json.load(open(os.path.join(root, 'vir', 'izdelki.json'), encoding='utf-8'))
-VER = '5'  # povečaj, ko zamenjaš slike (prisili telefone, da naložijo nove)
+VER = '6'  # povečaj, ko zamenjaš slike (prisili telefone, da naložijo nove)
 for p in d['products'].values():
     for k in list(p):
         if k != 'caffeine' and (p[k] is None or p[k] == [] or p[k] == '' or p[k] is False):
