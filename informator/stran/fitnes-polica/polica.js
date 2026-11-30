@@ -1,6 +1,8 @@
 const cards = document.querySelectorAll(".shelf-slot");
-const slots = Array.from(cards, (card) => card.dataset.slot);
-const products = /* @__PURE__ */ new Map();
+const shelfBySlot = new Map(Array.from(cards, (card) => [card.dataset.slot, card.closest(".shelf-row").dataset.shelf]));
+const slots = [...shelfBySlot.keys()];
+const restrictions = JSON.parse(document.getElementById("shelf-restrictions").textContent);
+const products = new Map();
 let catalogReady = false;
 const storageKey = "fuelme:fitnes-polica:v2";
 const status = document.getElementById("shelf-status");
@@ -10,19 +12,28 @@ const form = document.getElementById("shelf-mail-form");
 let sending = false;
 let state = {};
 let storageAvailable = true;
+function shelfAllows(shelf, product) {
+  const rule = restrictions[shelf];
+  if (product.isCan && rule?.denyCans) return false;
+  return !rule?.allow || rule.allow.includes(product.category);
+}
+function productAllowed(slot, id) {
+  const product = products.get(id);
+  return Boolean(product && shelfAllows(shelfBySlot.get(slot), product));
+}
 function validateState(value) {
   const valid = {};
   if (value && typeof value === "object" && !Array.isArray(value)) {
     for (const slot of slots) {
       const saved = value[slot];
-      if (typeof saved === "string" && products.has(saved)) valid[slot] = saved;
+      if (typeof saved === "string" && productAllowed(slot, saved)) valid[slot] = saved;
     }
   }
   return valid;
 }
 function updateStatus() {
   if (!catalogReady) return;
-  const filled = slots.filter((slot) => products.has(state[slot])).length;
+  const filled = slots.filter((slot) => productAllowed(slot, state[slot])).length;
   exportButton.disabled = sending || filled !== slots.length;
   progress.textContent = `Izbranih ${filled} od ${slots.length} mest. ${filled !== slots.length ? "Za pošiljanje izpolni vsa mesta." : "Razpored je pripravljen za pošiljanje."}`;
   status.textContent = storageAvailable ? "Shranjeno lokalno v tem brskalniku. Razpored se ne deli z drugimi napravami." : "Shranjevanje v brskalniku ni na voljo. Spremembe veljajo le do ponovnega nalaganja strani.";
@@ -30,7 +41,7 @@ function updateStatus() {
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!catalogReady || sending || !form.reportValidity()) return;
-  if (slots.some((slot) => !products.has(state[slot]))) {
+  if (slots.some((slot) => !productAllowed(slot, state[slot]))) {
     updateStatus();
     return;
   }
@@ -71,6 +82,7 @@ form.addEventListener("submit", async (event) => {
         invalid_fields: "Preveri ime fitnesa, e-naslov in vseh 34 izbranih mest.",
         catalog_unavailable: "Seznama izdelkov na strežniku ni mogoče prebrati. Poskusi znova pozneje.",
         catalog_changed: "Seznam izdelkov se je spremenil. Osveži stran in ponovno izberi manjkajoče izdelke.",
+        shelf_product_not_allowed: "Izbrani izdelek ni več dovoljen na tej polici. Osveži stran in izberi drug izdelek.",
         rate_limited: "Počakaj eno minuto pred ponovnim pošiljanjem.",
         smtp_config_missing: "Pošiljanje e-pošte še ni nastavljeno na strežniku.",
         smtp_config_invalid: "Nastavitev pošte na strežniku je neveljavna."
@@ -87,7 +99,7 @@ form.addEventListener("submit", async (event) => {
       card.querySelector("select").disabled = false;
     });
     resetButton.disabled = false;
-    exportButton.disabled = slots.some((slot) => !products.has(state[slot]));
+    exportButton.disabled = slots.some((slot) => !productAllowed(slot, state[slot]));
     exportButton.textContent = "Pošlji Excel po e-pošti";
   }
 });
@@ -137,7 +149,7 @@ cards.forEach((card) => {
   const select = card.querySelector("select");
   select.addEventListener("change", () => {
     const slot = card.dataset.slot;
-    if (products.has(select.value)) state[slot] = select.value;
+    if (productAllowed(slot, select.value)) state[slot] = select.value;
     else delete state[slot];
     updateSlot(card);
     try {
@@ -170,14 +182,17 @@ async function loadCatalog() {
     if (!response.ok) throw new Error("catalog_unavailable");
     const catalog = await response.json();
     if (!Array.isArray(catalog.products) || catalog.products.length === 0) throw new Error("catalog_invalid");
-    const loaded = /* @__PURE__ */ new Map();
+    const loaded = new Map();
     for (const entry of catalog.products) {
       if (!entry || typeof entry.id !== "string" || !/^P[0-9]{3,6}$/.test(entry.id) || loaded.has(entry.id) || typeof entry.name !== "string" || !entry.name.trim()) throw new Error("catalog_invalid");
+      if (typeof entry.shelfCategory !== "string" || !entry.shelfCategory || typeof entry.isCan !== "boolean") throw new Error("catalog_invalid");
       if (entry.price != null && (typeof entry.price !== "number" || !Number.isFinite(entry.price) || entry.price < 0)) throw new Error("catalog_invalid");
       if (entry.image != null && (typeof entry.image !== "string" || !/^img\/P[0-9]{3,6}\.webp\?v=[0-9]{1,9}$/.test(entry.image) || !entry.image.startsWith(`img/${entry.id}.webp?`))) throw new Error("catalog_invalid");
       loaded.set(entry.id, {
         id: entry.id,
         name: entry.name,
+        category: entry.shelfCategory,
+        isCan: entry.isCan,
         price: entry.price ?? null,
         image: entry.image == null ? null : "/" + entry.image,
         novo: entry.novo === true
@@ -201,18 +216,26 @@ async function loadCatalog() {
     } catch {
       storageAvailable = false;
     }
-    const options = document.createDocumentFragment();
-    options.append(new Option("— prazno —", ""));
-    products.forEach((product) => options.append(new Option(product.name, product.id)));
+    const optionsByShelf = new Map();
+    document.querySelectorAll(".shelf-row").forEach((row) => {
+      const options = document.createDocumentFragment();
+      options.append(new Option("— prazno —", ""));
+      products.forEach((product) => {
+        if (shelfAllows(row.dataset.shelf, product)) {
+          options.append(new Option(product.name, product.id));
+        }
+      });
+      optionsByShelf.set(row.dataset.shelf, options);
+    });
     cards.forEach((card) => {
       const select = card.querySelector("select");
-      select.replaceChildren(options.cloneNode(true));
+      select.replaceChildren(optionsByShelf.get(shelfBySlot.get(card.dataset.slot)).cloneNode(true));
       updateSlot(card);
       select.disabled = false;
     });
     catalogReady = true;
     updateStatus();
-    if (removed) status.textContent = "Seznam izdelkov je posodobljen. Izdelke, ki niso več na voljo, ponovno izberi na praznih mestih.";
+    if (removed) status.textContent = "Nekatere izbire niso več dovoljene ali na voljo. Na praznih mestih izberi druge izdelke.";
   } catch {
     catalogReady = false;
     exportButton.disabled = true;

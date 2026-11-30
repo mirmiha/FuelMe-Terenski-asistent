@@ -8,7 +8,7 @@ d = json.load(open(os.path.join(root, 'vir', 'izdelki.json'), encoding='utf-8'))
 VER = '6'  # povečaj, ko zamenjaš slike (prisili telefone, da naložijo nove)
 for p in d['products'].values():
     for k in list(p):
-        if k != 'caffeine' and (p[k] is None or p[k] == [] or p[k] == '' or p[k] is False):
+        if k not in ('caffeine', 'isCan') and (p[k] is None or p[k] == [] or p[k] == '' or p[k] is False):
             p.pop(k)
     if p.get('img'):
         p['img'] = p['img'].split('?')[0] + '?v=' + VER
@@ -26,6 +26,8 @@ catalog = [
         'price': p.get('price'),
         'image': p.get('img'),
         'novo': p.get('novo', False),
+        'shelfCategory': p['shelfCategory'],
+        'isCan': p['isCan'],
     }
     for product_id, p in d['products'].items()
 ]

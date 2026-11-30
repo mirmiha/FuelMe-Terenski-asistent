@@ -23,6 +23,8 @@ S tem se osveži tudi javni /izdelki.json, ki ga uporablja Fitnes polica na fuel
 
 Fitnes polica je na https://avtomati.fuelme.si/fitnes-polica/.
 Na istem gostovanju bere skupni /izdelki.json in slike iz img/.
+Za omejitve po policah izpolni shelfCategory in isCan pri izdelkih v vir/izdelki.json.
+Pravila za dovoljene kategorije in pločevinke so v fitnes-polica/lib/shelf-layout.php.
 Za pošiljanje Excel priloge potrebuje PHP z OpenSSL in dovoljen odhodni SMTP.
 Poštna konfiguracija je zunaj spletne mape, privzeto /home/fuelme81/fuelme-mail-config.php.
 Za ločen preizkus lahko nastaviš FUELME_SHELF_MAIL_CONFIG na drugo zasebno konfiguracijo.

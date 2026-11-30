@@ -13,7 +13,7 @@ header('X-Robots-Tag: noindex, nofollow');
   <meta name="description" content="Sestavite razpored izdelkov na fitnes polici. Izberite izdelke ter preverite njihove slike in cene.">
   <title>Fitnes polica | FuelMe</title>
   <link rel="stylesheet" href="/fitnes-polica/polica.css">
-  <script defer src="/fitnes-polica/polica.js"></script>
+  <script defer src="/fitnes-polica/polica.js?v=2"></script>
 </head>
 <body>
   <main class="fitness-shelf">
@@ -24,11 +24,12 @@ header('X-Robots-Tag: noindex, nofollow');
     <div class="shelf-intro">
       <h1>Fitnes polica</h1>
       <p>Za vsako mesto izberi izdelek iz spustnega seznama — ime, slika in cena se posodobijo takoj.</p>
+      <p>Na polici 1 lahko izbereš čips, oreščke, sadje in proteinske ploščice. Pločevinke so na voljo na policah 4 in 5.</p>
     </div>
     <noscript><p class="shelf-notice">Za izbiro izdelkov in shranjevanje razporeda omogoči JavaScript v brskalniku.</p></noscript>
     <div class="shelf-rows">
       <?php foreach (SHELF_SIZES as $row => $count): ?>
-        <section class="shelf-row" aria-labelledby="shelf-row-<?= $row ?>">
+        <section class="shelf-row" data-shelf="<?= $row ?>" aria-labelledby="shelf-row-<?= $row ?>">
           <h2 id="shelf-row-<?= $row ?>">Polica <?= $row ?></h2>
           <div class="shelf-slots<?= $row === 1 ? ' is-compact' : '' ?>">
             <?php for ($position = 1; $position <= $count; $position++):
@@ -69,6 +70,7 @@ header('X-Robots-Tag: noindex, nofollow');
       <p id="shelf-status" role="status" aria-live="polite">Nalaganje izdelkov …</p>
       <button id="shelf-retry" type="button" hidden>Ponovno naloži seznam</button>
     </footer>
+    <script id="shelf-restrictions" type="application/json"><?= json_encode(SHELF_RESTRICTIONS, JSON_HEX_TAG | JSON_THROW_ON_ERROR) ?></script>
   </main>
 </body>
 </html>

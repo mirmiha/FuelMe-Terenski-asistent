@@ -163,11 +163,13 @@ function loadShelfCatalog(): array
         foreach ($products as $product) {
             $id = $product['id'] ?? null;
             $name = $product['name'] ?? null;
+            $category = $product['shelfCategory'] ?? null;
+            $isCan = $product['isCan'] ?? null;
             if (!is_string($id) || !preg_match('/\AP[0-9]{3,6}\z/', $id) || isset($catalog[$id])
-                || !is_string($name) || trim($name) === '') {
+                || !is_string($name) || trim($name) === '' || !is_string($category) || $category === '' || !is_bool($isCan)) {
                 throw new RuntimeException('catalog_invalid');
             }
-            $catalog[$id] = $name;
+            $catalog[$id] = ['name' => $name, 'category' => $category, 'isCan' => $isCan];
         }
 
         return $catalog;
@@ -225,7 +227,11 @@ foreach (SHELF_SIZES as $shelf => $count) {
         if (!isset($bySlot[$id])) {
             respond(400, ['code' => 'invalid_fields']);
         }
-        $rows[] = ['name' => $bySlot[$id], 'shelf' => 'Polica ' . $shelf, 'position' => $position];
+        $product = $bySlot[$id];
+        if (!shelfProductAllowed($shelf, $product['category'], $product['isCan'])) {
+            respond(422, ['code' => 'shelf_product_not_allowed', 'shelf' => $shelf]);
+        }
+        $rows[] = ['name' => $product['name'], 'shelf' => 'Polica ' . $shelf, 'position' => $position];
     }
 }
 $configPath = getenv('FUELME_SHELF_MAIL_CONFIG') ?: CONFIG_PATH;
