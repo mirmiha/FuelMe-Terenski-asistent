@@ -1,7 +1,7 @@
 FuelMe Informator — namestitev na avtomati.fuelme.si
 
 V ločeni spletni mapi poddomene razširi arhiv dist.zip.
-V korenu morajo biti index.html, fitnesi.php in mapi admin/ ter img/.
+V korenu morajo biti index.html, fitnesi.php, izdelki.json ter mape admin/, img/ in fitnes-polica/.
 Gostovanje mora izvajati PHP 8.1 ali novejši in imeti vključen HTTPS.
 
 Administracija je na /admin/. Uporablja obstoječe uporabniško ime in geslo glavnega FuelMe admina.
@@ -19,3 +19,10 @@ uporabi /?loc=oznaka-fitnesa.
 
 Za spremembe kataloga uredi vir/izdelki.json in slike v stran/img/.
 Zaženi python3 vir/sestavi.py iz mape informator ter ponovno objavi vsebino mape stran/.
+S tem se osveži tudi javni /izdelki.json, ki ga uporablja Fitnes polica na fuelme.si.
+
+Fitnes polica je na https://avtomati.fuelme.si/fitnes-polica/.
+Na istem gostovanju bere skupni /izdelki.json in slike iz img/.
+Za pošiljanje Excel priloge potrebuje PHP z OpenSSL in dovoljen odhodni SMTP.
+Poštna konfiguracija je zunaj spletne mape, privzeto /home/fuelme81/fuelme-mail-config.php.
+Za ločen preizkus lahko nastaviš FUELME_SHELF_MAIL_CONFIG na drugo zasebno konfiguracijo.

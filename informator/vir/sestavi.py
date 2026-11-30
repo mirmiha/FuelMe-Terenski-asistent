@@ -17,6 +17,22 @@ js = json.dumps(d, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\
 assert t.count('__DATA__') == 1
 open(os.path.join(root, 'stran', 'index.html'), 'w', encoding='utf-8').write(t.replace('__DATA__', js))
 print('OK:', len(d['products']), 'izdelkov ->', os.path.join('stran', 'index.html'))
+
+# Javni katalog za Fitnes polico uporablja iste šifre, cene in različice slik.
+catalog = [
+    {
+        'id': product_id,
+        'name': f"{p['eyebrow']} – {p['title']}",
+        'price': p.get('price'),
+        'image': p.get('img'),
+        'novo': p.get('novo', False),
+    }
+    for product_id, p in d['products'].items()
+]
+with open(os.path.join(root, 'stran', 'izdelki.json'), 'w', encoding='utf-8') as f:
+    json.dump({'products': catalog}, f, ensure_ascii=False, indent=2)
+    f.write('\n')
+
 # Isti katalog omejuje izbiro izdelkov tudi na strežniku.
 with open(os.path.join(root, 'stran', 'admin', 'izdelki-id.json'), 'w') as f:
     json.dump(list(d['products']), f)
