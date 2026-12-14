@@ -1,0 +1,32 @@
+{
+  "name": "fuelme-erp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "generate": "svelte-kit sync && prisma generate",
+    "check": "npm run generate && svelte-check --tsconfig ./tsconfig.json",
+    "build": "npm run generate && vite build",
+    "dev": "vite dev",
+    "start": "node app-staging.cjs"
+  },
+  "dependencies": {
+    "@prisma/adapter-mariadb": "7.10.1",
+    "@prisma/client": "7.10.1"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "5.5.8",
+    "@sveltejs/kit": "2.70.4",
+    "@sveltejs/vite-plugin-svelte": "6.2.4",
+    "@types/node": "22.20.7",
+    "prisma": "7.10.1",
+    "svelte": "5.60.0",
+    "svelte-check": "4.7.9",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

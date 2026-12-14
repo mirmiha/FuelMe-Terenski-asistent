@@ -1,0 +1,184 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model Dobavitelj {
+  id Int @id @db.UnsignedInt @default(autoincrement())
+  naziv String @db.VarChar(160) @unique(map: "uq_dobavitelji_naziv")
+  opomba String? @db.Text
+  izdelki_dobavitelj_id Izdelek[] @relation("Izdelek_dobavitelj_id")
+  prevzemi_dobavitelj_id Prevzem[] @relation("Prevzem_dobavitelj_id")
+  @@map("dobavitelji")
+}
+
+model Izdelek {
+  id String @id @db.VarChar(16)
+  naziv String @db.VarChar(200)
+  dobavitelj_id Int @db.UnsignedInt
+  kategorija String @db.VarChar(80)
+  opomba String? @db.Text
+  min_zaloga Int @db.UnsignedInt @default(0)
+  dobavna_cena Decimal? @db.Decimal(12, 4)
+  cena_v_avtomatu Decimal? @db.Decimal(12, 4)
+  aktiven Boolean @default(true)
+  dobavitelj_rel Dobavitelj @relation("Izdelek_dobavitelj_id", fields: [dobavitelj_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_izdelki_dobavitelj_id")
+  crtne_kode_izdelek_id CrtnaKoda[] @relation("CrtnaKoda_izdelek_id")
+  spirale_izdelek_id Spirala[] @relation("Spirala_izdelek_id")
+  postavke_prevzema_izdelek_id PostavkaPrevzema[] @relation("PostavkaPrevzema_izdelek_id")
+  serije_zaloge_izdelek_id Serija[] @relation("Serija_izdelek_id")
+  postavke_polnitve_izdelek_id PostavkaPolnitve[] @relation("PostavkaPolnitve_izdelek_id")
+  @@map("izdelki")
+}
+
+model CrtnaKoda {
+  koda String @id @db.VarChar(32)
+  izdelek_id String @db.VarChar(16)
+  kosov_v_pakiranju Int @db.UnsignedInt
+  izdelek_rel Izdelek @relation("CrtnaKoda_izdelek_id", fields: [izdelek_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_crtne_kode_izdelek_id")
+  @@map("crtne_kode")
+}
+
+model Lokacija {
+  id Int @id @db.UnsignedInt @default(autoincrement())
+  naziv String @db.VarChar(150) @unique(map: "uq_lokacije_naziv")
+  avtomati_lokacija_id Avtomat[] @relation("Avtomat_lokacija_id")
+  @@map("lokacije")
+}
+
+model Avtomat {
+  id Int @id @db.UnsignedInt @default(autoincrement())
+  lokacija_id Int @db.UnsignedInt
+  oznaka String @db.VarChar(80) @unique(map: "uq_avtomati_oznaka")
+  lokacija_rel Lokacija @relation("Avtomat_lokacija_id", fields: [lokacija_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_avtomati_lokacija_id")
+  spirale_avtomat_id Spirala[] @relation("Spirala_avtomat_id")
+  polnitve_avtomat_id Polnitev[] @relation("Polnitev_avtomat_id")
+  @@map("avtomati")
+}
+
+model Spirala {
+  id Int @id @db.UnsignedInt @default(autoincrement())
+  avtomat_id Int @db.UnsignedInt
+  oznaka String @db.VarChar(40)
+  izdelek_id String? @db.VarChar(16)
+  avtomat_rel Avtomat @relation("Spirala_avtomat_id", fields: [avtomat_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_spirale_avtomat_id")
+  izdelek_rel Izdelek? @relation("Spirala_izdelek_id", fields: [izdelek_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_spirale_izdelek_id")
+  @@unique([avtomat_id, oznaka], map: "uq_spirale_1")
+  mesta_zaloge_spirala_id MestoZaloge? @relation("MestoZaloge_spirala_id")
+  postavke_polnitve_spirala_id PostavkaPolnitve[] @relation("PostavkaPolnitve_spirala_id")
+  @@map("spirale")
+}
+
+model MestoZaloge {
+  id Int @id @db.UnsignedInt @default(autoincrement())
+  oznaka String @db.VarChar(80) @unique(map: "uq_mesta_zaloge_oznaka")
+  spirala_id Int? @db.UnsignedInt @unique(map: "uq_mesta_zaloge_spirala_id")
+  spirala_rel Spirala? @relation("MestoZaloge_spirala_id", fields: [spirala_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_mesta_zaloge_spirala_id")
+  premiki_zaloge_od_mesta_id Premik[] @relation("Premik_od_mesta_id")
+  premiki_zaloge_do_mesta_id Premik[] @relation("Premik_do_mesta_id")
+  stanje_zaklep_mesto_id StanjeZaklep[] @relation("StanjeZaklep_mesto_id")
+  @@map("mesta_zaloge")
+}
+
+model Prevzem {
+  id Int @id @db.UnsignedInt @default(autoincrement())
+  dobavitelj_id Int @db.UnsignedInt
+  datum DateTime @db.Date
+  stevilka_racuna String? @db.VarChar(100)
+  potrjeno_ob DateTime? @db.DateTime(3)
+  dobavitelj_rel Dobavitelj @relation("Prevzem_dobavitelj_id", fields: [dobavitelj_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_prevzemi_dobavitelj_id")
+  @@index([dobavitelj_id, datum], map: "ix_prevzemi_1")
+  postavke_prevzema_prevzem_id PostavkaPrevzema[] @relation("PostavkaPrevzema_prevzem_id")
+  @@map("prevzemi")
+}
+
+model PostavkaPrevzema {
+  id Int @id @db.UnsignedInt @default(autoincrement())
+  prevzem_id Int @db.UnsignedInt
+  izdelek_id String @db.VarChar(16)
+  pakiranj Int @db.UnsignedInt
+  kosov_v_pakiranju Int @db.UnsignedInt
+  nabavna_vrednost Decimal? @db.Decimal(12, 4)
+  prevzem_rel Prevzem @relation("PostavkaPrevzema_prevzem_id", fields: [prevzem_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_postavke_prevzema_prevzem_id")
+  izdelek_rel Izdelek @relation("PostavkaPrevzema_izdelek_id", fields: [izdelek_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_postavke_prevzema_izdelek_id")
+  serije_zaloge_postavka_prevzema_id Serija? @relation("Serija_postavka_prevzema_id")
+  premiki_zaloge_postavka_prevzema_id Premik? @relation("Premik_postavka_prevzema_id")
+  @@map("postavke_prevzema")
+}
+
+model Serija {
+  id Int @id @db.UnsignedInt @default(autoincrement())
+  izdelek_id String @db.VarChar(16)
+  postavka_prevzema_id Int? @db.UnsignedInt @unique(map: "uq_serije_zaloge_postavka_prevzema_id")
+  rok_trajanja DateTime? @db.Date
+  natancnost_roka String? @db.VarChar(8)
+  rok_izvorno String? @db.VarChar(32)
+  izdelek_rel Izdelek @relation("Serija_izdelek_id", fields: [izdelek_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_serije_zaloge_izdelek_id")
+  postavka_prevzema_rel PostavkaPrevzema? @relation("Serija_postavka_prevzema_id", fields: [postavka_prevzema_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_serije_zaloge_postavka_prevzema_id")
+  @@index([izdelek_id, rok_trajanja], map: "ix_serije_zaloge_1")
+  premiki_zaloge_serija_id Premik[] @relation("Premik_serija_id")
+  stanje_zaklep_serija_id StanjeZaklep[] @relation("StanjeZaklep_serija_id")
+  @@map("serije_zaloge")
+}
+
+model Polnitev {
+  id Int @id @db.UnsignedInt @default(autoincrement())
+  avtomat_id Int @db.UnsignedInt
+  datum DateTime @db.Date
+  potrjeno_ob DateTime? @db.DateTime(3)
+  avtomat_rel Avtomat @relation("Polnitev_avtomat_id", fields: [avtomat_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_polnitve_avtomat_id")
+  postavke_polnitve_polnitev_id PostavkaPolnitve[] @relation("PostavkaPolnitve_polnitev_id")
+  @@map("polnitve")
+}
+
+model PostavkaPolnitve {
+  id Int @id @db.UnsignedInt @default(autoincrement())
+  polnitev_id Int @db.UnsignedInt
+  spirala_id Int @db.UnsignedInt
+  izdelek_id String @db.VarChar(16)
+  planirano Int @db.UnsignedInt
+  nalozeno Int? @db.UnsignedInt
+  polnitev_rel Polnitev @relation("PostavkaPolnitve_polnitev_id", fields: [polnitev_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_postavke_polnitve_polnitev_id")
+  spirala_rel Spirala @relation("PostavkaPolnitve_spirala_id", fields: [spirala_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_postavke_polnitve_spirala_id")
+  izdelek_rel Izdelek @relation("PostavkaPolnitve_izdelek_id", fields: [izdelek_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_postavke_polnitve_izdelek_id")
+  @@unique([polnitev_id, spirala_id], map: "uq_postavke_polnitve_1")
+  premiki_zaloge_postavka_polnitve_id Premik[] @relation("Premik_postavka_polnitve_id")
+  @@map("postavke_polnitve")
+}
+
+model Premik {
+  id BigInt @id @db.UnsignedBigInt @default(autoincrement())
+  idempotencijski_kljuc String @db.VarChar(100) @unique(map: "uq_premiki_zaloge_idempotencijski_kljuc")
+  tip String @db.VarChar(16)
+  serija_id Int @db.UnsignedInt
+  kosov Int @db.UnsignedInt
+  od_mesta_id Int? @db.UnsignedInt
+  do_mesta_id Int? @db.UnsignedInt
+  postavka_prevzema_id Int? @db.UnsignedInt @unique(map: "uq_premiki_zaloge_postavka_prevzema_id")
+  postavka_polnitve_id Int? @db.UnsignedInt
+  ob DateTime @db.DateTime(3) @default(now())
+  opomba String? @db.Text
+  serija_rel Serija @relation("Premik_serija_id", fields: [serija_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_premiki_zaloge_serija_id")
+  od_mesta_rel MestoZaloge? @relation("Premik_od_mesta_id", fields: [od_mesta_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_premiki_zaloge_od_mesta_id")
+  do_mesta_rel MestoZaloge? @relation("Premik_do_mesta_id", fields: [do_mesta_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_premiki_zaloge_do_mesta_id")
+  postavka_prevzema_rel PostavkaPrevzema? @relation("Premik_postavka_prevzema_id", fields: [postavka_prevzema_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_premiki_zaloge_postavka_prevzema_id")
+  postavka_polnitve_rel PostavkaPolnitve? @relation("Premik_postavka_polnitve_id", fields: [postavka_polnitve_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_premiki_zaloge_postavka_polnitve_id")
+  @@unique([postavka_polnitve_id, serija_id], map: "uq_premiki_zaloge_1")
+  @@index([od_mesta_id, serija_id], map: "ix_premiki_zaloge_2")
+  @@index([do_mesta_id, serija_id], map: "ix_premiki_zaloge_3")
+  @@map("premiki_zaloge")
+}
+
+model StanjeZaklep {
+  mesto_id Int @db.UnsignedInt
+  serija_id Int @db.UnsignedInt
+  kosov Int @db.UnsignedInt @default(0)
+  mesto_rel MestoZaloge @relation("StanjeZaklep_mesto_id", fields: [mesto_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_stanje_zaklep_mesto_id")
+  serija_rel Serija @relation("StanjeZaklep_serija_id", fields: [serija_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_stanje_zaklep_serija_id")
+  @@id([mesto_id, serija_id])
+  @@map("stanje_zaklep")
+}

@@ -1,0 +1,275 @@
+<script lang="ts">
+  import { onMount, tick } from 'svelte';
+  import { base } from '$app/paths';
+  import { enhance } from '$app/forms';
+  import { afterNavigate, invalidateAll } from '$app/navigation';
+  import AppShell from '$lib/AppShell.svelte';
+  import InventoryProductPicker from '$lib/InventoryProductPicker.svelte';
+  import { decodeInventoryCode, inventoryMax } from '$lib/inventory-code';
+  import type { SubmitFunction } from '@sveltejs/kit';
+  import type { PageProps } from './$types';
+  let { data, form }: PageProps = $props();
+  let scanField = $state<HTMLInputElement>();
+  let productSearch = $state<HTMLInputElement>();
+  let expiryField = $state<HTMLInputElement>();
+  let busy = $state(false);
+  let cancelled = $state('');
+  let hydrated = $state(false);
+  let productId = $state('');
+  let productError = $state('');
+  let reviewHeading = $state<HTMLHeadingElement>();
+  const target = `${base}/inventura`;
+  const review = $derived(data.posting);
+  const isWarehouse = $derived(data.current?.machine===false);
+  const reviewUrl = $derived(`${target}?popis=${data.current?.id}&potrdi=1#inventory-review`);
+  const countUrl = $derived(`${target}?popis=${data.current?.id}`);
+  const actionFor = (action: string) => `?/${action}&popis=${data.current?.id ?? ''}`;
+  const draft = $derived(form && 'draft' in form && form.draft?.token!==cancelled ? form.draft : undefined);
+  const qrProduct = $derived(draft && decodeInventoryCode(draft.code)?.kind==='product' ? data.products.find(row=>row.id===draft.code) : undefined);
+  const message = $derived(form && 'message' in form ? form.message : '');
+  const total = $derived(data.lines.reduce((sum,line)=>sum+line.pieces,0));
+  function dateLabel(iso:string) { const [y,m,d]=iso.split('-'); return `${Number(d)}. ${Number(m)}. ${y}`; }
+  const deltaLabel = (n:number) => n>0 ? `+${n}` : String(n);
+  async function focusStep() {
+    await tick();
+    if (data.current?.closed) return;
+    if (review) reviewHeading?.focus({preventScroll:true});
+    else if (draft && qrProduct) expiryField?.focus();
+    else if (draft) productSearch?.focus();
+    else scanField?.focus();
+  }
+  onMount(() => {
+    hydrated=true;
+    productId=draft?.product??'';
+    void focusStep();
+  });
+  afterNavigate(({from,to}) => {
+    if (from && from.url.searchParams.get('popis') !== to?.url.searchParams.get('popis')) {
+      productId=''; productError=''; cancelled='';
+    }
+    void focusStep();
+  });
+  async function picked() {
+    productError='';
+    await tick();
+    expiryField?.focus();
+  }
+  const enhanced: SubmitFunction = ({cancel,action,formData}) => {
+    if (busy) { cancel(); return; }
+    const type=[...action.searchParams.keys()].find(key=>key.startsWith('/'));
+    if(type==='/record' && !formData.get('product')) {
+      cancel(); productError='Izberi izdelek s seznama zadetkov.'; productSearch?.focus(); return;
+    }
+    busy=true;
+    return async ({update,result}) => {
+      try {
+        if (result.type==='success' && type==='/scan') {productError='';productId='';}
+        await update({reset:result.type==='success',invalidateAll:result.type==='success' && type!=='/scan'});
+        if (result.type==='failure' && result.status===409) await invalidateAll();
+        await tick();
+        if (result.type==='success' && type!=='/start') {
+          await focusStep();
+        }
+      } finally { busy=false; }
+    };
+  };
+  async function cancelEntry() {
+    if (draft) cancelled=draft.token;
+    productId=''; productError='';
+    await tick();
+    scanField?.focus();
+  }
+</script>
+
+<svelte:head><title>Inventura · FuelMe</title></svelte:head>
+<AppShell active="inventory">
+<main>
+  <div class="top">
+    <h1>Inventura</h1>
+    {#if data.current}{#if busy}<button class="secondary" disabled>Vsi popisi</button>{:else}<a class="button secondary" href={target}>Vsi popisi</a>{/if}{/if}
+  </div>
+  {#if data.unavailable}
+    <p class="panel notice" role="alert">Inventura še ni dosegljiva. Preveri, ali je bila v testni bazi nameščena nadgradnja za inventuro.</p>
+  {:else}
+    {#if data.missing}<p role="alert">Ta popis ne obstaja.</p>{/if}
+    {#if !data.current}
+      <section class="panel block">
+        <h2>Začni ali nadaljuj popis</h2>
+        <p>Izberi skladišče ali avtomat. Če tam že poteka popis z roki trajanja, se odpre isti popis.</p>
+        <form method="POST" action="?/start" class="inline" use:enhance={enhanced}>
+          <div class="field"><label for="place">Mesto popisa</label><select name="place" id="place">
+            <option value="warehouse">Skladišče</option>
+            {#each data.machines as machine}<option value={machine.id}>{machine.oznaka}</option>{/each}
+          </select></div>
+          <button disabled={busy}>Odpri popis</button>
+        </form>
+        {#if message}<p role="alert">{message}</p>{/if}
+      </section>
+      <section class="panel block">
+        <h2>Zadnji popisi</h2>
+        {#if !data.summaries.length}<p>Še ni popisov.</p>{/if}
+        <ul class="sessions">
+          {#each data.summaries as session (session.id)}
+            <li><a href={`${target}?popis=${session.id}`}>{session.place} · #{session.id}</a><span>{session.closed ? (session.booked ? 'Knjiženo ' : 'Zaključeno ') + session.closed : 'Odprto ' + session.opened}</span></li>
+          {/each}
+        </ul>
+      </section>
+    {:else}
+      <section class="panel block">
+        <h2>{data.current.place} · popis #{data.current.id}</h2>
+        <p class="session-state">{data.current.closed ? (data.current.booked ? 'Knjiženo ' : 'Zaključeno ') + data.current.closed : 'Odprto ' + data.current.opened}
+          {#if !data.current.closed && !isWarehouse} · Popis avtomata ne spremeni zaloge, ker ta sledi posameznim spiralam.{:else if data.current.closed && !data.current.booked} · Brez knjiženja zaloge.{/if}
+        </p>
+        {#if !data.current.closed && !review}
+          {#if !draft}
+            <form method="POST" action={actionFor('scan')} class="inline" use:enhance={enhanced}>
+              <input type="hidden" name="id" value={data.current.id}>
+              <div class="field scan">
+                <label for="inventory-scan">Skeniraj EAN ali QR</label>
+                <input id="inventory-scan" name="code" bind:this={scanField} maxlength="128" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Čakam na sken…" aria-describedby="scan-help" readonly={busy}>
+              </div>
+              <button disabled={busy}>{busy ? 'Odpiram…' : 'Odpri vnos'}</button>
+            </form>
+            <p class="help" id="scan-help">Skeniraj kodo ali jo vpiši in pritisni Enter.</p>
+          {:else}
+            <form method="POST" action={actionFor('record')} class="count-box" use:enhance={enhanced}>
+              <div class="top"><h3>Vnos izdelka</h3><span class="scanned-code">{qrProduct ? 'P-šifra' : 'EAN'} <strong>{draft.code}</strong></span></div>
+              <input type="hidden" name="id" value={data.current.id}>
+              <input type="hidden" name="token" value={draft.token}>
+              <input type="hidden" name="code" value={draft.code}>
+              <div class="record-grid">
+                {#if qrProduct}
+                  <div class="field"><label for="fixed-product">Izdelek</label><input id="fixed-product" readonly value={qrProduct.id+' · '+qrProduct.naziv}>
+                    <input type="hidden" name="product" value={qrProduct.id}></div>
+                {:else if hydrated}
+                  <InventoryProductPicker products={data.products} bind:value={productId} bind:input={productSearch}
+                    onPick={picked} error={productError} />
+                {:else}
+                  <div class="field">
+                    <label for="count-product">Izdelek iz kataloga</label>
+                    <select id="count-product" name="product" required>
+                      <option value="">Izberi izdelek …</option>
+                      {#each data.products as product (product.id)}
+                        <option value={product.id} selected={product.id===draft.product}>{product.naziv} · {product.id}</option>
+                      {/each}
+                    </select>
+                  </div>
+                {/if}
+                <div class="field"><label for="count-expiry">Rok trajanja</label><input id="count-expiry" name="expiry" bind:this={expiryField} type="date" required value={draft.expiry}></div>
+                <div class="field"><label for="count-quantity">Število kosov</label><input id="count-quantity" name="quantity" type="number" inputmode="numeric" min="1" max={inventoryMax} step="1" required value={draft.quantity}></div>
+              </div>
+              <div class="inline count-buttons">
+                <button disabled={busy}>{busy ? 'Shranjujem…' : 'Shrani in skeniraj naprej'}</button>
+                <button class="secondary" type="button" disabled={busy} onclick={cancelEntry}>Prekliči vnos</button>
+              </div>
+            </form>
+          {/if}
+          <div class="status" aria-live="polite">{#if message}<p class="notice">{message}</p>{/if}</div>
+        {/if}
+      </section>
+      {#if review && !data.current.closed}
+        <section class="panel block posting" id="inventory-review" aria-labelledby="inventory-review-title">
+          <div class="top">
+            <h2 id="inventory-review-title" tabindex="-1" bind:this={reviewHeading}>Pregled sprememb zaloge</h2>
+            <a href={countUrl}>Nazaj na skeniranje</a>
+          </div>
+          {#if message}<p class="notice" role="status">{message}</p>{/if}
+          {#if review.state==='ready'}
+            <p>Potrditev uskladi zalogo za popisane izdelke in roke. Drugih vnosov ne spremeni.</p>
+            <ul class="posting-lines">
+              {#each review.lines as line (`${line.productId}:${line.expiry}`)}
+                <li>
+                  <div class="item"><strong>{line.productName}</strong><span>{line.productId} · rok {dateLabel(line.expiry)}</span></div>
+                  <dl>
+                    <div><dt>V zalogi</dt><dd>{line.before ?? 'Ni evidentirano'}</dd></div>
+                    <div><dt>Popisano</dt><dd>{line.counted}</dd></div>
+                    <div><dt>Razlika</dt><dd>{deltaLabel(line.delta)}</dd></div>
+                  </dl>
+                </li>
+              {/each}
+            </ul>
+            <form method="POST" action={actionFor('finish')+'&potrdi=1'} use:enhance={enhanced}>
+              <input type="hidden" name="id" value={data.current.id}>
+              <input type="hidden" name="stamp" value={review.stamp}>
+              <input type="hidden" name="confirmed" value="yes">
+              <button disabled={busy}>{busy ? 'Knjižim…' : 'Potrdi popis in posodobi zalogo'}</button>
+            </form>
+          {:else}
+            <p class="notice" role="status">{review.message ?? 'Popisa trenutno ni mogoče knjižiti.'}</p>
+          {/if}
+        </section>
+      {/if}
+      <section class="panel block">
+        <div class="top results-head">
+          <div><h2>Popisani izdelki</h2><p>{data.lines.length} vnosov · {total} kosov</p></div>
+          {#if !data.current.closed && data.lines.length && !draft && !review && isWarehouse}
+            <a class="button secondary" href={reviewUrl}>Preglej in potrdi</a>
+          {/if}
+        </div>
+        {#if !data.lines.length}<p>{data.current.closed ? 'Ni postavk.' : 'Skeniraj prvi izdelek.'}</p>{/if}
+        <ul class="lines">
+          {#each data.lines as line (line.id)}
+            <li><div class="item"><strong>{line.productName}</strong><span>{line.productId} · rok {dateLabel(line.expiry)}{line.ean ? ' · EAN '+line.ean : ''}</span></div>
+              {#if data.current.closed || review}
+                <strong>{line.pieces} kos</strong>
+              {:else}
+                <form method="POST" action={actionFor('quantity')} class="row-actions" use:enhance={enhanced}>
+                  <input type="hidden" name="id" value={data.current.id}>
+                  <input type="hidden" name="entry" value={line.id}>
+                  <input type="hidden" name="expected" value={line.pieces}>
+                  <input class="qty" name="amount" type="number" min="1" max={inventoryMax} step="1" value={line.pieces} required aria-label={`Število kosov: ${line.productId}`}>
+                  <button disabled={busy || !!draft} class="secondary">Shrani</button>
+                  <button disabled={busy || !!draft} class="secondary" formaction={actionFor('remove')} formnovalidate aria-label={`Odstrani ${line.productId}`}>Odstrani</button>
+                </form>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+        {#if !data.current.closed && data.lines.length && !draft && !review && !isWarehouse}
+          <form method="POST" action={actionFor('finish')} class="finish" use:enhance={enhanced}>
+            <input type="hidden" name="id" value={data.current.id}>
+            <label><input type="checkbox" name="confirmed" value="yes" required> Zaključi popis brez knjiženja zaloge.</label>
+            <button disabled={busy}>Zaključi popis</button>
+          </form>
+        {/if}
+      </section>
+    {/if}
+  {/if}
+</main>
+</AppShell>
+
+<style>
+  main{max-width:70rem;margin:auto;padding:clamp(1rem,3vw,2rem)}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+  .block{margin-top:1rem;padding:clamp(1rem,3vw,1.5rem)}
+  .inline,.finish,.row-actions{display:flex;align-items:flex-end;flex-wrap:wrap;gap:.6rem}
+  .field{display:grid;gap:.2rem;min-width:0}
+  .field label,.finish label{font-weight:700}
+  .scan{flex:1 1 16rem}
+  .field input,.field select{width:100%;min-width:0;min-height:44px}
+  .help,.item span{color:#5f5349;font-size:.95rem}
+  .notice{background:#fff4ea;padding:.75rem;border-radius:.55rem;overflow-wrap:anywhere}
+  .sessions,.lines{padding:0;list-style:none}
+  .sessions li,.lines li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;padding:.65rem 0;border-bottom:1px solid #e8dfd6}
+  .item{display:grid;flex:1 1 15rem}
+  .qty{width:6.25rem;min-height:44px}
+  .finish{margin-top:1.25rem;align-items:center}
+  .finish input{accent-color:#e8621a}
+  .count-box{margin-top:1rem;padding-top:1rem;border-top:1px solid #e8dfd6}
+  .count-box h3{margin:0}
+  .record-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(8.5rem,1fr) minmax(7rem,1fr);align-items:start;gap:.75rem;margin-top:.85rem}
+  .count-buttons{margin-top:1rem}
+  .results-head p{margin:.2rem 0 0;color:#5f5349}
+  .session-state{margin:.35rem 0 1rem;color:#5f5349}
+  .scanned-code{font-variant-numeric:tabular-nums;color:#5f5349;font-size:.9rem}
+  .posting{scroll-margin-top:1rem}
+  .posting-lines{list-style:none;padding:0}
+  .posting-lines li{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem 1rem;border-bottom:1px solid #e8dfd6;padding:.65rem 0}
+  .posting-lines dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;margin:0;flex:0 1 19rem;max-width:100%}
+  .posting-lines dt{font-size:.83rem;color:#5f5349}.posting-lines dd{margin:0;font-variant-numeric:tabular-nums;font-weight:700}
+  .posting h2:focus{outline:none}
+  @media(max-width:630px){.record-grid{grid-template-columns:minmax(0,1fr)}}
+
+  button:disabled{opacity:.55;cursor:not-allowed}
+  @media(max-width:390px){.row-actions{gap:.35rem}.row-actions button{padding-inline:.65rem}.qty{width:5.25rem}}
+</style>
