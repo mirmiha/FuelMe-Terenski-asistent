@@ -46,6 +46,11 @@ model CrtnaKoda {
 model Lokacija {
   id Int @id @db.UnsignedInt @default(autoincrement())
   naziv String @db.VarChar(150) @unique(map: "uq_lokacije_naziv")
+  ulica String? @db.VarChar(160)
+  posta String? @db.VarChar(12)
+  kraj String? @db.VarChar(100)
+  vir_naslova String? @db.VarChar(500)
+  preverjeno DateTime? @db.Date
   avtomati_lokacija_id Avtomat[] @relation("Avtomat_lokacija_id")
   @@map("lokacije")
 }

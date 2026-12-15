@@ -14,6 +14,10 @@ coverage/
 *.key
 *.bak
 *.dump
+*.sqlite*
+*.xlsx
+lokacije.json
+__pycache__/
 *.sql.gz
 *.zip
 .DS_Store
