@@ -12,7 +12,8 @@ export const handle: Handle = async ({ event, resolve }) => {
   if (event.route.id) {
     response.headers.set('cache-control', 'private, no-store');
     response.headers.set('x-robots-tag', 'noindex, nofollow');
-    response.headers.set('referrer-policy', 'no-referrer');
+    // Native form posts need the same-origin Origin header for SvelteKit's CSRF check.
+    response.headers.set('referrer-policy', 'same-origin');
     response.headers.set('x-content-type-options', 'nosniff');
     response.headers.set('x-frame-options', 'DENY');
   }

@@ -1,3 +1,6 @@
+import { warehouseDay } from '../expiry';
+import { decodeInventoryCode } from '../inventory-code';
+import { PickError, planPick, scanChanges, scanStamp, usableLots, type PickLot } from './pick-plan';
 import { Prisma } from '../../../generated/prisma/client';
 import { createTestDatabase } from './database';
 
@@ -6,12 +9,12 @@ type Stage = 'OSNUTEK' | 'PRIPRAVLJENO' | 'POLNJENJE' | 'VRACILO' | 'ZAKLJUCENO'
 type Document = { id: number; machine: number; name: string; day: string; status: Stage; requestKey: string };
 type Line = { id: number; slot: number; label: string; product: string; name: string; planned: number;
   loaded: number | null; counted: number | null; returned: number | null; stage: number; place: number; capacity: number };
-type Lot = { id: number; qty: number };
+
 
 let db: ReturnType<typeof createTestDatabase> | undefined;
 const connection = () => (db ??= createTestDatabase());
 
-export class PickError extends Error {}
+export { PickError };
 
 function requireValue<T>(value: T | undefined, message: string): T {
   if (value === undefined) throw new PickError(message);
@@ -59,17 +62,22 @@ async function balance(tx: Tx, place: number, product: string) {
     JOIN serije_zaloge s ON s.id=b.serija_id WHERE b.mesto_id=${place} AND s.izdelek_id=${product}`;
   return Number(row.qty);
 }
-async function lots(tx: Tx, place: number, product: string) {
-  const rows = await tx.$queryRaw<Lot[]>`
-    SELECT s.id,b.kosov AS qty FROM stanje_zaklep b JOIN serije_zaloge s ON s.id=b.serija_id
-    WHERE b.mesto_id=${place} AND s.izdelek_id=${product} AND b.kosov > 0
-    ORDER BY s.rok_trajanja IS NULL,s.rok_trajanja,s.id`;
-  return rows.map(r=>({id:Number(r.id),qty:Number(r.qty)}));
+async function lots(tx: Tx, place: number, products: string[], lock = false) {
+  if (!products.length) return [];
+  const rows = await tx.$queryRaw<PickLot[]>`
+    SELECT s.id, s.izdelek_id AS product, b.kosov AS qty,
+           DATE_FORMAT(s.rok_trajanja,'%Y-%m-%d') AS expiry, s.natancnost_roka AS \`precision\`
+    FROM stanje_zaklep b JOIN serije_zaloge s ON s.id=b.serija_id
+    WHERE b.mesto_id=${place} AND s.izdelek_id IN (${Prisma.join(products)}) AND b.kosov > 0
+    ORDER BY s.id ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`;
+  return rows.map(row => ({ ...row, id: Number(row.id), qty: Number(row.qty) }));
 }
-async function transfer(tx: Tx, kind: 'PRIPRAVA' | 'POLNITEV' | 'VRACILO', line: Line, from: number, to: number, total: number) {
+
+async function transfer(tx: Tx, kind: 'PRIPRAVA' | 'POLNITEV' | 'VRACILO', line: Line,
+  from: number, to: number, total: number, batches: PickLot[]) {
   if (!total) return;
   let remaining = total;
-  for (const lot of await lots(tx, from, line.product)) {
+  for (const lot of batches) {
     const pieces = Math.min(lot.qty, remaining);
     const key = 'pick:'+line.id+':'+kind+':'+lot.id;
     await tx.$executeRaw`
@@ -78,7 +86,82 @@ async function transfer(tx: Tx, kind: 'PRIPRAVA' | 'POLNITEV' | 'VRACILO', line:
     remaining -= pieces;
     if (!remaining) return;
   }
-  throw new PickError('Za postavko '+line.label+' ni dovolj kosov '+line.product+'.');
+  throw new PickError(`Spirala ${line.label} · ${line.product}. Manjka ${remaining} kosov z veljavnim rokom. Preveri serije ali zmanjšaj količino.`);
+}
+
+async function machineSlots(tx: Tx, machine: number) {
+  const rows = await tx.$queryRaw<{
+    id: number; label: string; product: string; name: string; capacity: number; qty: string; active: number
+  }[]>`
+    SELECT s.id,s.oznaka AS label,i.id AS product,i.naziv AS name,c.kapaciteta AS capacity,
+           i.aktiven AS active, CAST(COALESCE(SUM(b.kosov),0) AS CHAR) AS qty
+    FROM spirale s JOIN pick_spirale c ON c.spirala_id=s.id
+    JOIN mesta_zaloge m ON m.spirala_id=s.id JOIN izdelki i ON i.id=s.izdelek_id
+    LEFT JOIN stanje_zaklep b ON b.mesto_id=m.id
+    WHERE s.avtomat_id=${machine}
+    GROUP BY s.id,s.oznaka,i.id,i.naziv,c.kapaciteta,i.aktiven ORDER BY s.oznaka`;
+  return rows.map(row => ({ ...row, id: Number(row.id), capacity: Number(row.capacity),
+    qty: Number(row.qty), active: Boolean(row.active) }));
+}
+
+async function draftPlan(tx: Tx, doc: Document, lines: Line[], slots: Awaited<ReturnType<typeof machineSlots>>,
+  depot: number, lock = false) {
+  const products = [...new Set(lines.map(line => line.product))];
+  const today = warehouseDay();
+  const day = doc.day > today ? doc.day : today;
+  return planPick(lines, slots, await lots(tx, depot, products, lock), day);
+}
+
+async function unassigned(tx: Tx, doc: number) {
+  const rows = await tx.$queryRaw<{code:string; qty:number; product:string|null; name:string|null}[]>`
+    SELECT s.koda AS code,s.kosov AS qty,i.id AS product,i.naziv AS name
+    FROM pick_skeni s LEFT JOIN crtne_kode c ON c.koda=s.koda
+    LEFT JOIN pick_ean e ON e.koda=s.koda
+    LEFT JOIN izdelki i ON i.id=IF(LEFT(s.koda,1)='P',s.koda,COALESCE(c.izdelek_id,e.izdelek_id))
+    WHERE s.polnitev_id=${doc} AND s.kosov>0 ORDER BY s.koda`;
+  return rows.map(row=>({...row,qty:Number(row.qty)}));
+}
+
+async function recordScan(tx: Tx, machine: number, doc: number, previous: Line[], input: FormDataEntryValue | null) {
+  const parsed = decodeInventoryCode(input);
+  if (!parsed) throw new PickError('Skeniraj EAN ali QR s P-šifro.');
+  const code = parsed.code;
+  const [item] = parsed.kind === 'barcode'
+    ? await tx.$queryRaw<{id:string}[]>`
+        SELECT izdelek_id AS id FROM crtne_kode WHERE koda=${code}
+        UNION ALL SELECT izdelek_id FROM pick_ean WHERE koda=${code} LIMIT 1`
+    : await tx.$queryRaw<{id:string}[]>`SELECT id FROM izdelki WHERE id=${code} AND aktiven=1`;
+  if (!item && parsed.kind === 'product') throw new PickError('P-šifra ni v aktivnem katalogu.');
+  const product = item?.id;
+  const slots = await machineSlots(tx, machine);
+  const space = slots.some(s=>s.product===product && s.active &&
+    (previous.find(line=>line.slot===s.id)?.planned ?? 0)<s.capacity);
+  if (product && space) {
+    const changes = scanChanges(product, 1, slots, previous.filter(line => line.planned > 0));
+    for (const change of changes) await saveLine(tx, doc, change.slot, product, change.planned, previous);
+  } else {
+    await tx.$executeRaw`INSERT INTO pick_skeni(polnitev_id,koda,kosov) VALUES (${doc},${code},1)
+      ON DUPLICATE KEY UPDATE kosov=kosov+1`;
+  }
+  const lines = (await lineQuery(tx, doc)).filter(line => line.planned > 0);
+  const pending = await unassigned(tx, doc);
+  const count = lines.reduce((sum, line) => sum + (line.product === product ? line.planned : 0), 0)
+    + pending.reduce((sum,p)=>sum+((product ? p.product===product : p.code===code) ? p.qty : 0),0);
+  return { machine, doc, product:product ?? code, count, stamp: scanStamp(doc, lines, pending) };
+}
+
+async function saveLine(tx: Tx, doc: number, slot: number, product: string, planned: number, previous: Line[]) {
+  const existing = previous.find(line => line.slot === slot);
+  if (existing) {
+    await tx.$executeRaw`
+      UPDATE postavke_polnitve SET planirano=${planned}, izdelek_id=${product} WHERE id=${existing.id}`;
+    return;
+  }
+  await tx.$executeRaw`INSERT INTO postavke_polnitve(polnitev_id,spirala_id,izdelek_id,planirano) VALUES (${doc},${slot},${product},${planned})`;
+  const id = await insertId(tx);
+  await tx.$executeRaw`INSERT INTO mesta_zaloge(oznaka) VALUES (${'PICK-'+id})`;
+  const place = await insertId(tx);
+  await tx.$executeRaw`INSERT INTO pick_postavke(postavka_id,mesto_id) VALUES (${id},${place})`;
 }
 async function warehouse(tx: Tx) {
   const [row] = await tx.$queryRaw<{id:number}[]>`SELECT id FROM mesta_zaloge WHERE oznaka='SKLADISCE'`;
@@ -101,20 +184,23 @@ export async function pickView(machine: number | undefined, selected: number | u
       SELECT a.id,a.oznaka AS code,l.naziv AS name FROM avtomati a JOIN lokacije l ON l.id=a.lokacija_id ORDER BY a.id`;
     const machines = machineRows.map(row=>({...row,id:Number(row.id)}));
     const active = machines.find(row => row.id === machine) ?? machines[0];
-    if (!active) return { machines, active, docs: [], doc: undefined, lines: [], slots: [], history: [] };
+    if (!active) return { machines, active, docs: [], doc: undefined, lines: [], slots: [], history: [], plan: null, staged: [], scanStamp: null, pending:[], catalog:[] };
     const docs = await documentQuery(tx,active.id);
     const doc = docs.find(row => row.id === selected);
-    const slotRows = await tx.$queryRaw<{id:number; label:string; product:string; name:string; capacity:number; qty:string; available:string}[]>`
-      SELECT s.id,s.oznaka AS label,i.id AS product,i.naziv AS name,c.kapaciteta AS capacity,
-        CAST((SELECT COALESCE(SUM(b.kosov),0) FROM stanje_zaklep b JOIN serije_zaloge lot ON lot.id=b.serija_id
-          WHERE b.mesto_id=m.id AND lot.izdelek_id=i.id) AS CHAR) AS qty,
-        CAST((SELECT COALESCE(SUM(b.kosov),0) FROM stanje_zaklep b JOIN serije_zaloge lot ON lot.id=b.serija_id
-          JOIN mesta_zaloge w ON w.id=b.mesto_id WHERE w.oznaka='SKLADISCE' AND lot.izdelek_id=i.id) AS CHAR) AS available
-      FROM spirale s JOIN pick_spirale c ON c.spirala_id=s.id
-      JOIN mesta_zaloge m ON m.spirala_id=s.id JOIN izdelki i ON i.id=s.izdelek_id
-      WHERE s.avtomat_id=${active.id} ORDER BY s.oznaka`;
-    const slots = slotRows.map(row=>({...row,id:Number(row.id),capacity:Number(row.capacity)}));
-    const lines = doc ? await lineQuery(tx, doc.id) : [];
+    const slots = await machineSlots(tx, active.id);
+    const lines = doc ? (await lineQuery(tx, doc.id)).filter(line => line.planned > 0) : [];
+    const plan = doc?.status === 'OSNUTEK' ? await draftPlan(tx, doc, lines, slots, await warehouse(tx)) : null;
+    const stagedRows = doc && !plan && doc.status !== 'ZAKLJUCENO' && lines.length
+      ? await tx.$queryRaw<(PickLot & { stage: number })[]>`
+          SELECT b.mesto_id AS stage, s.id, s.izdelek_id AS product, b.kosov AS qty,
+            DATE_FORMAT(s.rok_trajanja,'%Y-%m-%d') AS expiry, s.natancnost_roka AS \`precision\`
+          FROM stanje_zaklep b JOIN serije_zaloge s ON s.id=b.serija_id
+          WHERE b.mesto_id IN (${Prisma.join(lines.map(line => line.stage))}) AND b.kosov > 0
+          ORDER BY IF(s.natancnost_roka='MESEC',LAST_DAY(s.rok_trajanja),s.rok_trajanja),s.id`
+      : [];
+    const staged = stagedRows.map(row => ({
+      ...row, stage: Number(row.stage), id: Number(row.id), qty: Number(row.qty)
+    }));
     const history = await tx.$queryRaw<{key:string; type:string; at:string; product:string; qty:number; source:string; destination:string}[]>`
       SELECT p.idempotencijski_kljuc AS \`key\`,p.tip AS type,
         DATE_FORMAT(p.ob,'%d.%m.%Y %H:%i') AS at,s.izdelek_id AS product,p.kosov AS qty,
@@ -125,17 +211,27 @@ export async function pickView(machine: number | undefined, selected: number | u
       JOIN postavke_polnitve l ON l.id=pp.postavka_id JOIN polnitve h ON h.id=l.polnitev_id
       WHERE h.avtomat_id=${active.id} AND p.tip IN ('PRIPRAVA','POLNITEV','VRACILO')
       ORDER BY p.id DESC LIMIT 30`;
-    return { machines, active, docs, doc, lines, slots, history };
+    const pending = doc && plan ? await unassigned(tx,doc.id) : [];
+    const catalog = pending.some(p=>!p.product) ? await tx.izdelek.findMany({
+      where:{aktiven:true},select:{id:true,naziv:true},orderBy:{naziv:'asc'}
+    }) : [];
+    return { machines, active, docs, doc, lines, slots, history, plan, staged, pending, catalog,
+      scanStamp: doc && plan ? scanStamp(doc.id, lines, pending) : null };
   });
 }
 
 export async function mutatePick(action: string, form: FormData) {
-  const machine = numeric(form.get('machine'));
-  return connection().$transaction(async tx => {
+  return connection().$transaction(tx => applyPick(tx, action, form),
+    { maxWait: 5000, timeout: 15000, isolationLevel: 'ReadCommitted' });
+}
+
+export async function applyPick(tx: Tx, action:string, form:FormData) {
+    const machine = numeric(form.get('machine'));
     // All picklist mutations serialize before reading stock or document state.
-    await tx.$queryRaw`SELECT id FROM pick_zaklep WHERE id=1 FOR UPDATE`;
+    const locks = await tx.$queryRaw<{id:number}[]>`SELECT id FROM pick_zaklep WHERE id=1 FOR UPDATE`;
+    if (!locks.length) throw new PickError('V bazi manjka zaklep picklist.');
     if (action === 'create') {
-      const name = text(form,'name'), day = text(form,'day'), key = text(form,'key');
+      const name = text(form,'name') || 'Picklista ' + machine, day = text(form,'day'), key = text(form,'key');
       const date = new Date(day+'T00:00:00Z');
       if (!name || name.length>80 || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(date.valueOf()) ||
           date.toISOString().slice(0,10)!==day || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(key)) {
@@ -148,49 +244,68 @@ export async function mutatePick(action: string, form: FormData) {
         if (known.name!==name || known.day!==day || Number(known.machine)!==machine) throw new PickError('Ta zahteva je že bila uporabljena.');
         return { machine, doc:Number(known.id) };
       }
-      const [configured] = await tx.$queryRaw<{ id:number }[]>`
-        SELECT s.id FROM spirale s
-        JOIN pick_spirale c ON c.spirala_id=s.id
-        JOIN mesta_zaloge m ON m.spirala_id=s.id
-        JOIN izdelki i ON i.id=s.izdelek_id AND i.aktiven=TRUE
-        WHERE s.avtomat_id=${machine} LIMIT 1`;
-      if (!configured) throw new PickError('Za ta avtomat spirale še niso nastavljene.');
+      if (form.has('code')) throw new PickError('Osveži stran in najprej odpri novo picklisto.');
+      if (!await tx.avtomat.findUnique({where:{id:machine},select:{id:true}})) throw new PickError('Neznan avtomat.');
       await tx.$executeRaw`INSERT INTO polnitve(avtomat_id,datum) VALUES (${machine},${day})`;
       const doc = await insertId(tx);
       await tx.$executeRaw`INSERT INTO pick_dokumenti(polnitev_id,kljuc,naziv) VALUES (${doc},${key},${name})`;
-      return { machine,doc };
+      return { machine, doc };
     }
 
     const doc = numeric(form.get('doc'));
     const pages = await documentQuery(tx,machine);
     const document = requireValue(pages.find(x=>x.id===doc),'Picklista za ta avtomat ne obstaja.');
-    const lines = await lineQuery(tx,doc);
+    const previous = await lineQuery(tx,doc);
+    const lines = previous.filter(line => line.planned > 0);
     const result = { machine,doc };
-    const depot = await warehouse(tx);
-
-    if (action === 'line') {
-      const slot = numeric(form.get('slot')), planned = numeric(form.get('planned'));
-      const existing = lines.find(l=>l.slot===slot);
-      if (existing?.planned===planned) return result;
-      if (document.status!=='OSNUTEK') throw new PickError('Picklista je zaklenjena.');
-      if (existing) throw new PickError('Spirala je že na picklisti.');
-      const [found] = await tx.$queryRaw<{product:string; capacity:number}[]>`
-        SELECT s.izdelek_id AS product,c.kapaciteta AS capacity
-        FROM spirale s JOIN pick_spirale c ON c.spirala_id=s.id JOIN izdelki i ON i.id=s.izdelek_id AND i.aktiven=TRUE
-        WHERE s.id=${slot} AND s.avtomat_id=${machine}`;
-      const selected = requireValue(found,'Izberi spiralo tega avtomata.');
-      if (planned>selected.capacity) throw new PickError('Načrt presega kapaciteto spirale.');
-      await tx.$executeRaw`INSERT INTO postavke_polnitve(polnitev_id,spirala_id,izdelek_id,planirano) VALUES (${doc},${slot},${selected.product},${planned})`;
-      const id = await insertId(tx);
-      await tx.$executeRaw`INSERT INTO mesta_zaloge(oznaka) VALUES (${'PICK-'+id})`;
-      const place = await insertId(tx);
-      await tx.$executeRaw`INSERT INTO pick_postavke(postavka_id,mesto_id) VALUES (${id},${place})`;
+    if (action === 'scan' || action === 'resolve' || action === 'remove') {
+      if (document.status !== 'OSNUTEK') throw new PickError('Picklista je zaklenjena.');
+      const pending = await unassigned(tx,doc);
+      if (text(form,'stamp') !== scanStamp(doc, lines, pending)) {
+        throw new PickError('Picklista se je spremenila. Osveži in preveri količine pred ponovnim skenom.');
+      }
+      if (action==='scan') return recordScan(tx, machine, doc, previous, form.get('code'));
+      const code = text(form,'pending');
+      const row = requireValue(pending.find(p=>p.code===code),'Skena ni več v osnutku.');
+      if (action==='remove') {
+        await tx.$executeRaw`UPDATE pick_skeni SET kosov=kosov-1 WHERE polnitev_id=${doc} AND koda=${code} AND kosov>0`;
+      } else if (!row.product) {
+        const id = text(form,'product');
+        if (!await tx.izdelek.findFirst({where:{id,aktiven:true},select:{id:true}})) throw new PickError('Izberi aktiven izdelek.');
+        await tx.$executeRaw`INSERT INTO pick_ean(koda,izdelek_id) VALUES (${code},${id})`;
+      } else {
+        const changes = scanChanges(row.product,row.qty,await machineSlots(tx,machine),lines);
+        for (const change of changes) await saveLine(tx,doc,change.slot,row.product,change.planned,previous);
+        await tx.$executeRaw`UPDATE pick_skeni SET kosov=0 WHERE polnitev_id=${doc} AND koda=${code}`;
+      }
       return result;
     }
+    if (action === 'adjust') {
+      if (document.status !== 'OSNUTEK') throw new PickError('Picklista je zaklenjena.');
+      const id = numeric(form.get('line'));
+      const line = requireValue(lines.find(row => row.id === id), 'Postavka ne obstaja.');
+      const planned = numeric(form.get('planned'), 0);
+      if (planned > line.capacity) throw new PickError('Načrt presega kapaciteto spirale.');
+      if (line.planned !== numeric(form.get('expected'))) throw new PickError('Količina se je spremenila. Osveži picklisto.');
+      await tx.$executeRaw`UPDATE postavke_polnitve SET planirano=${planned} WHERE id=${id}`;
+      return result;
+    }
+    const depot = await warehouse(tx);
     if (action === 'prepare') {
-      if (document.status!=='OSNUTEK') return result;
-      if (!lines.length) throw new PickError('Dodaj vsaj eno postavko.');
-      for (const line of lines) await transfer(tx,'PRIPRAVA',line,depot,line.stage,line.planned);
+      if (document.status !== 'OSNUTEK') return result;
+      if ((await unassigned(tx,doc)).length) throw new PickError('Pred pripravo razporedi vse skene v spirale.');
+      const slots = await machineSlots(tx, machine);
+      const plan = await draftPlan(tx, document, lines, slots, depot, true);
+      if (text(form, 'stamp') !== plan.stamp) {
+        throw new PickError('Zaloga ali načrt se je spremenil. Osveži picklisto in preveri serije.');
+      }
+      if (!lines.length) throw new PickError('Najprej skeniraj izdelek.');
+      for (const [index, allocation] of plan.allocations.entries()) {
+        const line = lines[index];
+        if (allocation.invalid) throw new PickError(`Preveri nastavitve spirale ${line.label}.`);
+        if (allocation.missing) throw new PickError(`Za ${line.product} manjka ${allocation.missing} kosov z veljavnim rokom.`);
+        await transfer(tx, 'PRIPRAVA', line, depot, line.stage, line.planned, allocation.batches);
+      }
       await updateStatus(tx,doc,'PRIPRAVLJENO');
       return result;
     }
@@ -211,7 +326,8 @@ export async function mutatePick(action: string, form: FormData) {
       if (document.status!=='POLNJENJE') throw new PickError('Najprej odpri picklisto za polnjenje.');
       if (counted+added>line.capacity || added>line.planned) throw new PickError('Količina presega načrt ali kapaciteto.');
       if (counted!==await balance(tx,line.place,line.product)) throw new PickError('Prešteti ostanek se razlikuje od evidence. Pred polnjenjem je potrebna uskladitev.');
-      await transfer(tx,'POLNITEV',line,line.stage,line.place,added);
+      const staged = await lots(tx, line.stage, [line.product], true);
+      await transfer(tx, 'POLNITEV', line, line.stage, line.place, added, usableLots(staged, warehouseDay()));
       await tx.$executeRaw`UPDATE postavke_polnitve SET nalozeno=${added} WHERE id=${id}`;
       await tx.$executeRaw`UPDATE pick_postavke SET preostanek_pred=${counted} WHERE postavka_id=${id}`;
       if (lines.every(l=>l.id===id || l.loaded!==null)) {
@@ -227,13 +343,11 @@ export async function mutatePick(action: string, form: FormData) {
         if (line.loaded===null) throw new PickError('Postavka še ni napolnjena.');
         const qty = line.planned-line.loaded;
         if (qty!==await balance(tx,line.stage,line.product)) throw new PickError('Stanje pripravljenih kosov se razlikuje od evidence.');
-        await transfer(tx,'VRACILO',line,line.stage,depot,qty);
+        await transfer(tx, 'VRACILO', line, line.stage, depot, qty, await lots(tx, line.stage, [line.product], true));
         await tx.$executeRaw`UPDATE pick_postavke SET vrnjeno=${qty} WHERE postavka_id=${line.id}`;
       }
       await updateStatus(tx,doc,'ZAKLJUCENO');
       return result;
     }
     throw new PickError('Neznano dejanje.');
-  }, { maxWait: 5000, timeout: 15000, isolationLevel: 'ReadCommitted' });
 }
-

@@ -22,4 +22,7 @@ export function inventoryExpiry(value: unknown) {
   return Number.isNaN(date.valueOf()) || date.toISOString().slice(0,10)!==value ? null : value;
 }
 
-export type CountDraft = { token:string; code:string; product:string; expiry:string; quantity:string };
+export type CountDraft = {
+  token:string; code:string; product:string; expiry:string; quantity:string;
+  suggestion?: { product: string; name: string; pack: number };
+};

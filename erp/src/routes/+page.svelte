@@ -25,6 +25,15 @@
 </script>
 <svelte:head><title>Zaloga | FuelMe Terenski center</title></svelte:head>
 
+{#snippet warnings(row:Product)}
+  <div class="warnings">
+    {#if row.shortage}<span class="low">Pod minimumom · manjka {whole.format(row.shortage)} kos</span>{/if}
+    {#if row.alerts.expired}<strong>Pretečeno · {units(String(row.alerts.expired))}</strong>{/if}
+    {#if row.alerts.soon}<span>Rok v 30 dneh · {units(String(row.alerts.soon))}</span>{/if}
+    {#if row.alerts.unknown}<span>Brez roka · {units(String(row.alerts.unknown))}</span>{/if}
+  </div>
+{/snippet}
+
 {#snippet detailsFor(row:Product)}
   <dl class="facts">
     <div><dt>Dobavitelj</dt><dd>{row.supplier}</dd></div>
@@ -48,7 +57,7 @@
   {:else if row.lots.length}
     <ul class="entries">
       {#each row.lots as lot (lot.id+':'+lot.place)}
-        <li><div><strong>Serija {lot.id} · {lot.place}</strong><br><span>{expiry(lot)}</span></div><strong>{units(lot.pieces)}</strong></li>
+        <li><div><strong>Serija {lot.id} · {lot.place}</strong><br><span class:expired={lot.status==='expired'}>{expiry(lot)}{lot.status==='expired'?' · pretečeno':lot.status==='soon'?' · rok v 30 dneh':''}</span></div><strong>{units(lot.pieces)}</strong></li>
       {/each}
     </ul>
   {:else}
@@ -71,10 +80,16 @@
       </select></label>
       <label>Stanje skladišča<select name="stanje">
         <option value="">Vsa stanja</option>
-        <option value="low" selected={data.filters.mode==='low'}>Pod minimumom</option>
+        <option value="low" selected={data.filters.mode==='low'}>Pod minimumom za pripravo</option>
         <option value="positive" selected={data.filters.mode==='positive'}>Na zalogi</option>
         <option value="zero" selected={data.filters.mode==='zero'}>0 kosov</option>
         <option value="unknown" selected={data.filters.mode==='unknown'}>Ni evidentirano</option>
+      </select></label>
+      <label>Rok v skladišču<select name="rok">
+        <option value="">Vsi roki</option>
+        <option value="expired" selected={data.filters.expiry==='expired'}>Pretečeno</option>
+        <option value="soon" selected={data.filters.expiry==='soon'}>Danes do 30 dni</option>
+        <option value="unknown" selected={data.filters.expiry==='unknown'}>Brez roka</option>
       </select></label>
       <div class="filter-actions"><button>Poišči</button>{#if Object.values(data.filters).some(Boolean)}<a class="clear" href={base+'/'}>Počisti</a>{/if}</div>
     </form>
@@ -84,12 +99,14 @@
     {:else}
       <div class="results-heading">
         <strong role="status">Izdelki · {data.total}</strong>
-        {#if !data.stockUnavailable}<span>»Ni evidentirano« pomeni, da za to mesto še ni podatka.</span>{/if}
+        {#if !data.stockUnavailable}<span>Za pripravo štejejo samo kosi z veljavnim rokom v skladišču.</span>{/if}
       </div>
       {#if data.stockUnavailable}
         <p class="notice panel" role="status">Branje zaloge trenutno ni uspelo.</p>
       {/if}
-      {#if !data.total && !data.stockUnavailable}
+      {#if data.lotsUnavailable}
+        <p class="notice panel" role="alert">Rokov trenutno ni mogoče preveriti. Osveži stran.</p>
+      {:else if !data.total && !data.stockUnavailable}
         <p class="notice panel" role="status">Ni izdelkov, ki ustrezajo iskanju in filtrom.</p>
       {/if}
       {#if data.total}
@@ -108,9 +125,12 @@
                 <td class="code">{row.id}</td><th scope="row">{row.name}</th><td>{row.supplier}</td>
                 <td>{row.category}</td><td class="muted note-cell">{row.note ?? '—'}</td><td class="num">{whole.format(row.min)}</td>
                 <td class="num">{price(row.buy)}</td><td class="num">{price(row.sell)}</td>
-                <td class="num" class:unrecorded={row.warehouse===null}>{data.stockUnavailable?'Ni podatka':units(row.warehouse)}</td>
+                <td class="num" class:unrecorded={row.warehouse===null}>
+                  {data.stockUnavailable?'Ni podatka':units(row.warehouse)}
+                  {#if row.usable !== null && row.usable !== row.warehouse}<br><strong>Za pripravo {units(row.usable)}</strong>{/if}
+                </td>
                 <td class="num" class:unrecorded={row.machineTotal===null}>{data.stockUnavailable?'Ni podatka':units(row.machineTotal)}</td>
-                <td>{#if row.low}<span class="low">Pod min.</span>{:else}<span class="muted">—</span>{/if}</td>
+                <td>{@render warnings(row)}</td>
                 <td><button class="details-button secondary" aria-label={'Podrobnosti '+row.id} onclick={()=>openProduct(row)}>{row.lots.length?'Serije ('+row.lots.length+')':'Odpri'}</button></td>
               </tr>
             {/each}</tbody>
@@ -124,8 +144,11 @@
               <dl class="mobile-stock">
                 <div><dt>Skladišče</dt><dd class:unrecorded={row.warehouse===null}>{data.stockUnavailable?'Ni podatka':units(row.warehouse)}</dd></div>
                 <div><dt>Avtomati</dt><dd class:unrecorded={row.machineTotal===null}>{data.stockUnavailable?'Ni podatka':units(row.machineTotal)}</dd></div>
+                {#if row.usable !== null && row.usable !== row.warehouse}
+                  <div><dt>Za pripravo</dt><dd>{units(row.usable)}</dd></div>
+                {/if}
               </dl>
-              {#if row.low}<span class="low">Pod minimumom</span>{/if}
+              {@render warnings(row)}
               <details><summary>Podrobnosti <span class="visually-hidden">{row.id}</span></summary>{@render detailsFor(row)}</details>
             </article>
           {/each}
@@ -148,7 +171,7 @@
   .page-heading {margin-bottom:14px}
   .page-heading span,.muted,.results-heading span,dt {color:#5f564e}
   .panel {border-radius:12px}
-  .filters {display:grid;grid-template-columns:minmax(215px,1.45fr) repeat(3,minmax(140px,1fr)) auto;align-items:end;gap:12px;padding:12px 14px}
+  .filters {display:grid;grid-template-columns:minmax(190px,1.4fr) repeat(4,minmax(132px,1fr)) auto;align-items:end;gap:12px;padding:12px 14px}
   .filters label {display:grid;gap:2px;font-size:.94rem;font-weight:700;min-width:0}
   .filters input,.filters select {width:100%;min-height:44px;font-size:1rem}
   .filter-actions {display:flex;gap:10px;align-items:center}
@@ -168,7 +191,9 @@
   .num {text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   .unrecorded {color:#665b50;font-weight:400;font-size:.85rem}
   .code {color:#893708;font-weight:700;font-variant-numeric:tabular-nums}
-  .low {display:inline-block;background:#fbe6d8;color:#80330d;border-radius:999px;padding:2px 7px;font-size:.87rem;white-space:nowrap}
+  .warnings {display:grid;gap:4px;color:#80330d;font-weight:700;font-variant-numeric:tabular-nums}
+  .warnings strong,.expired {color:#992510;font-weight:700}
+  .warnings .low {color:#80330d}
   .details-button {min-height:34px;padding:3px 10px;white-space:nowrap}
   .mobile-list {display:none}
   .notice {padding:12px 16px}
@@ -183,9 +208,12 @@
   .entries li {display:flex;justify-content:space-between;align-items:center;gap:7px;border-top:1px solid #e5dcd2;padding:6px 0;overflow-wrap:anywhere}
   .entries li > strong {flex:none}
   .visually-hidden {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  @media(max-width:1000px) {
+  @media(max-width:1130px) {
     .filters {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
     .filters .search {grid-column:1/-1}
+    .filters select {min-width:0}
+    .filter-actions {grid-column:1/-1}
+    .filter-actions button {flex:1}
     .table-wrap {display:none}
     .mobile-list {display:grid;gap:9px}
     .product {padding:11px 13px;min-width:0}
@@ -195,4 +223,3 @@
     summary {cursor:pointer;min-height:44px;padding:9px 0;color:#823707;font-weight:700}
   }
 </style>
-

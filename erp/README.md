@@ -1,10 +1,24 @@
-# FuelMe ERP · Inventura
+# FuelMe ERP · Skladišče
+
+## Zaloga in priprava za avtomat
+
+V **Zalogi** filter »Rok v skladišču« pokaže izdelke s pretečenimi serijami, z rokom od danes do vključno 30 dni ali brez znanega roka. Skladišče prikazuje fizične kose. Za pripravo in izračun primanjkljaja štejejo samo kosi z veljavnim rokom. Datum velja do konca dneva po času v Ljubljani, mesečni rok do zadnjega dne v mesecu.
+
+1. V **Picklistah** izberi avtomat in klikni **Grem polnit**. Odpre se prazen osnutek za današnji datum. Ime in datum lahko pred ustvarjanjem spremeniš. Za nadaljevanje obstoječe pickliste odpri njen osnutek.
+2. Skener naj po vsaki kodi pošlje Enter. Vsak sken EAN ali P-šifre doda en kos ne glede na velikost pakiranja. Pet skenov iste kode doda pet kosov. Skeniraš lahko zaporedoma. Pred odhodom preveri potrjeno količino in morebitne zavrnjene skene.
+3. Neznan EAN ostane v osnutku s številom skenov. Izberi izdelek in klikni **Poveži EAN**. Povezava velja za vse pickliste, pakiranje pri inventuri ostane nespremenjeno. Izdelke brez prostora sistem shrani ločeno. Pred potrditvijo priprave nastavi spirale in izberi **Razporedi v spirale** ali odstrani odvečne kose. Pri razporejenih postavkah s **Shrani** popravi količino ali z 0 umakni postavko.
+4. Preveri količine in serije. Serije se porabljajo po najbližjem veljavnem roku (FEFO) glede na poznejšega od današnjega datuma in datuma pickliste. Osnutek še ne rezervira zaloge.
+5. **Potrdi pripravo** prenese kose iz skladišča na picklisto. Ob spremembi razdelitve osveži osnutek in ponovno preveri serije. Na terenu vnesi ostanek in dodano količino. Če je rok medtem potekel, pusti te kose za vračilo. Po koncu potrdi vračilo preostalih kosov.
+
+Popravljanje osnutka uporablja stolpca `planirano` in pri ponovni uporabi umaknjene postavke `izdelek_id` v tabeli `postavke_polnitve`. Pri preverjanju pravic testnega računa upoštevaj tudi ti posodobitvi.
+
+Pred uporabo novega osnutka je potrebna migracija `db/009_pick_skeni.sql`. Za `pick_skeni` preveri dostop SELECT, INSERT in UPDATE, za `pick_ean` pa SELECT in INSERT. Povezavo kode z izdelkom potrdi šele po preverjanju embalaže.
 
 ## Delo s skenerjem
 
 Odpri **Inventura**, izberi skladišče ali avtomat in odpri popis. Po odprtju je polje za sken že izbrano. Skener USB/Bluetooth naj deluje kot tipkovnica (HID) in za kodo pošlje **Enter**.
 
-- Pri EAN-u izberi izdelek v istem polju, kjer iščeš po nazivu ali P-šifri. EAN ostane samo sled skena v popisu; ne ustvari se vezava v katalogu. QR s P-šifro že določi izdelek.
+- Pri znanem EAN-u potrdi predlog iz kataloga ali poišči izdelek po nazivu ali P-šifri. Gumb za pakiranje prišteje toliko kosov, kot jih za izbrani izdelek določa skenirana koda. Pri neznanem EAN-u izberi izdelek ročno. Sken se shrani samo v popis. QR s P-šifro že določi izdelek.
 - Vnesi rok trajanja in število kosov ter shrani vnos. Fokus se vrne na polje za skeniranje. Pri več rokih naredi ločen vnos za vsak datum. Več vnosov z istim izdelkom in rokom se ob pregledu sešteje.
 - V skladišču odpri **Preglej in potrdi**. Pregled primerja knjiženo in popisano količino po izdelku in točnem datumu roka. Dokler ne potrdiš knjiženja, se zaloga ne spremeni.
 - Knjiženje zapiše samo razlike v dnevnik premikov. Nepopisani izdelki, drugi roki in avtomati ostanejo nedotaknjeni. Če se popis ali stanje vmes spremeni, osveži pregled in ponovno preveri razlike. Kjer ni podatka o roku že knjižene pozitivne zaloge in bi lahko šlo za iste kose, sistem ne ugiba.

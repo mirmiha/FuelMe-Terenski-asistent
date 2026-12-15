@@ -12,6 +12,8 @@
   let scanField = $state<HTMLInputElement>();
   let productSearch = $state<HTMLInputElement>();
   let expiryField = $state<HTMLInputElement>();
+  let quantityField = $state<HTMLInputElement>();
+  let suggestionButton = $state<HTMLButtonElement>();
   let busy = $state(false);
   let cancelled = $state('');
   let hydrated = $state(false);
@@ -35,6 +37,7 @@
     if (data.current?.closed) return;
     if (review) reviewHeading?.focus({preventScroll:true});
     else if (draft && qrProduct) expiryField?.focus();
+    else if (draft && suggestionButton) suggestionButton.focus();
     else if (draft) productSearch?.focus();
     else scanField?.focus();
   }
@@ -53,6 +56,17 @@
     productError='';
     await tick();
     expiryField?.focus();
+  }
+  function addPack(pack: number) {
+    if (!quantityField) return;
+    const quantity = quantityField.valueAsNumber || 0;
+    if (quantityField.validity.badInput || quantity < 0 || !Number.isInteger(quantity) || quantity + pack > inventoryMax) {
+      productError = 'Preveri število kosov pred dodajanjem pakiranja.';
+    } else {
+      productError = '';
+      quantityField.value = String(quantity + pack);
+    }
+    quantityField.focus();
   }
   const enhanced: SubmitFunction = ({cancel,action,formData}) => {
     if (busy) { cancel(); return; }
@@ -137,6 +151,17 @@
               <input type="hidden" name="id" value={data.current.id}>
               <input type="hidden" name="token" value={draft.token}>
               <input type="hidden" name="code" value={draft.code}>
+              {#if hydrated && draft.suggestion}
+                {@const hint = draft.suggestion}
+                {#if !productId}
+                  <button class="secondary suggestion" type="button" bind:this={suggestionButton} disabled={busy}
+                    onclick={() => { productId = hint.product; void picked(); }}>
+                    Izberi {hint.product} · {hint.name} ({hint.pack} kos v pakiranju)
+                  </button>
+                {:else if productId !== hint.product}
+                  <p class="notice" role="alert">Ta EAN je v katalogu povezan z izdelkom {hint.product} · {hint.name}. Preveri izbiro.</p>
+                {/if}
+              {/if}
               <div class="record-grid">
                 {#if qrProduct}
                   <div class="field"><label for="fixed-product">Izdelek</label><input id="fixed-product" readonly value={qrProduct.id+' · '+qrProduct.naziv}>
@@ -156,7 +181,14 @@
                   </div>
                 {/if}
                 <div class="field"><label for="count-expiry">Rok trajanja</label><input id="count-expiry" name="expiry" bind:this={expiryField} type="date" required value={draft.expiry}></div>
-                <div class="field"><label for="count-quantity">Število kosov</label><input id="count-quantity" name="quantity" type="number" inputmode="numeric" min="1" max={inventoryMax} step="1" required value={draft.quantity}></div>
+                <div class="field">
+                  <label for="count-quantity">Število kosov</label>
+                  <input id="count-quantity" bind:this={quantityField} name="quantity" type="number" inputmode="numeric" min="1" max={inventoryMax} step="1" required value={draft.quantity}>
+                  {#if draft.suggestion && draft.suggestion.product === productId}
+                    {@const pack = draft.suggestion.pack}
+                    <button class="secondary" type="button" disabled={busy} onclick={() => addPack(pack)}>+ {pack} kos</button>
+                  {/if}
+                </div>
               </div>
               <div class="inline count-buttons">
                 <button disabled={busy}>{busy ? 'Shranjujem…' : 'Shrani in skeniraj naprej'}</button>
@@ -257,6 +289,7 @@
   .finish input{accent-color:#e8621a}
   .count-box{margin-top:1rem;padding-top:1rem;border-top:1px solid #e8dfd6}
   .count-box h3{margin:0}
+  .suggestion{margin-top:.75rem;overflow-wrap:anywhere}
   .record-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(8.5rem,1fr) minmax(7rem,1fr);align-items:start;gap:.75rem;margin-top:.85rem}
   .count-buttons{margin-top:1rem}
   .results-head p{margin:.2rem 0 0;color:#5f5349}

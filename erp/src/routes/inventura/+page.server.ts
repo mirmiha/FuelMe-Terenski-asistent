@@ -56,9 +56,19 @@ export const actions: Actions = {
       const [current] = await sessions(inventoryDb(),id);
       if (!current) throw new InventoryError(404,'Inventura ne obstaja.');
       if (current.closed) throw new InventoryError(409,'Inventura je že zaključena.');
-      // Numeric EAN always opens a blank product selector, even if it is in crtne_kode.
       const product = parsed.kind==='product' ? (await activeProduct(inventoryDb(),parsed.code)).id : '';
       const draft: CountDraft = {token:randomUUID(),code:parsed.code,product,expiry:'',quantity:''};
+      if (parsed.kind === 'barcode') {
+        const match = await inventoryDb().crtnaKoda.findUnique({
+          where: { koda: parsed.code },
+          select: { kosov_v_pakiranju: true, izdelek_rel: { select: { id:true, naziv:true, aktiven:true } } }
+        });
+        if (match?.izdelek_rel.aktiven) {
+          draft.suggestion = {
+            product: match.izdelek_rel.id, name: match.izdelek_rel.naziv, pack: match.kosov_v_pakiranju
+          };
+        }
+      }
       return {draft};
     } catch (error) { return report(error); }
   },

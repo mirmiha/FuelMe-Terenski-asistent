@@ -11,7 +11,9 @@ export const load: PageServerLoad = async ({ url }) => {
   const query = read('q',100), category = read('kategorija',80), supplier = read('dobavitelj',160);
   const requestedMode = read('stanje',20);
   const mode = stockModes.includes(requestedMode) ? requestedMode : '';
-  const filters = {query,category,supplier,mode};
+  const requestedExpiry = read('rok', 10);
+  const expiry = ['expired', 'soon', 'unknown'].includes(requestedExpiry) ? requestedExpiry : '';
+  const filters = {query,category,supplier,mode,expiry};
   const empty = {filters,categories:[] as string[],suppliers:[] as string[],total:0,stockUnavailable:false};
 
   try {
@@ -54,24 +56,38 @@ export const load: PageServerLoad = async ({ url }) => {
         return {
           id:row.id,name:row.naziv,category:row.kategorija,supplier:row.dobavitelj_rel.naziv,note:row.opomba,min:row.min_zaloga,
           buy:row.dobavna_cena===null?null:Number(row.dobavna_cena),sell:row.cena_v_avtomatu===null?null:Number(row.cena_v_avtomatu),
-          warehouse,machines,machineTotal,low:warehouse!==null && BigInt(warehouse)<BigInt(row.min_zaloga)
+          warehouse,machines,machineTotal
         };
       }).filter(row => {
         if (!mode) return true;
         if (!stock) return false;
         if (mode==='unknown') return row.warehouse===null;
-        if (mode==='low') return row.low;
+        if (mode==='low') return row.warehouse!==null;
         if (mode==='zero') return row.warehouse==='0';
         return row.warehouse!==null && BigInt(row.warehouse)>0n;
       });
       let lots: Awaited<ReturnType<typeof readLots>> | null = null;
       try { lots=await readLots(tx,matching.map(row=>row.id)); }
       catch { console.error('[FuelMe ERP] Branje rokov ni uspelo.'); }
-      return {filters:{...filters,category:categoryNames.get(category.toLocaleLowerCase('sl'))??category},categories,suppliers,total:matching.length,unavailable:false,stockUnavailable:stock===null,
-        lotsUnavailable:lots===null,products:matching.map(row=>({...row,lots:lots?.get(row.id)??[]}))};
+      const products = matching.map(row => {
+        const batches = lots?.get(row.id) ?? [];
+        const alerts = { expired: 0, soon: 0, unknown: 0 };
+        for (const lot of batches) {
+          if (lot.warehouse && lot.status !== 'later') alerts[lot.status] += Number(lot.pieces);
+        }
+        const usable = lots && row.warehouse !== null
+          ? BigInt(row.warehouse) - BigInt(alerts.expired) - BigInt(alerts.unknown) : null;
+        const shortage = usable !== null && usable < BigInt(row.min) ? row.min - Number(usable) : 0;
+        return { ...row, lots: batches, alerts, usable: usable?.toString() ?? null, shortage };
+      }).filter(row => {
+        if (mode === 'low' && !row.shortage) return false;
+        if (expiry === 'expired' || expiry === 'soon' || expiry === 'unknown') return row.alerts[expiry] > 0;
+        return true;
+      });
+      return {filters:{...filters,category:categoryNames.get(category.toLocaleLowerCase('sl'))??category},categories,suppliers,total:products.length,unavailable:false,stockUnavailable:stock===null,
+        lotsUnavailable:lots===null,products};
     }, {isolationLevel:'RepeatableRead'});
   } catch {
     return {...empty,unavailable:true,lotsUnavailable:true,products:[]};
   }
 };
-

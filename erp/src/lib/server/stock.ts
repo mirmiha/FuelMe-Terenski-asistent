@@ -1,3 +1,4 @@
+import { expiryDay, expiryStatus, warehouseDay } from '../expiry';
 import { Prisma } from '../../../generated/prisma/client';
 
 type StockRow = { productId: string; machineId: number | null; machine: string | null; location: string | null; pieces: string };
@@ -36,13 +37,14 @@ export async function readStock(db: Prisma.TransactionClient, productIds: string
   return result;
 }
 
-type LotRow = { productId:string; id:string; place:string; pieces:string; expiry:string | null; precision:string | null };
+type LotRow = { warehouse:number; productId:string; id:string; place:string; pieces:string; expiry:string | null; precision:string | null };
 
 export async function readLots(db: Prisma.TransactionClient, productIds: string[]) {
-  const result = new Map<string,LotRow[]>();
+  const today = warehouseDay();
+  const result = new Map<string, (LotRow & { status: ReturnType<typeof expiryStatus> })[]>();
   if (!productIds.length) return result;
   const rows = await db.$queryRaw<LotRow[]>`
-    SELECT lot.izdelek_id AS productId, CAST(lot.id AS CHAR) AS id,
+    SELECT m.oznaka='SKLADISCE' AS warehouse, lot.izdelek_id AS productId, CAST(lot.id AS CHAR) AS id,
       CASE WHEN m.oznaka='SKLADISCE' THEN 'Skladišče'
            ELSE CONCAT(a.oznaka,' · ',sp.oznaka) END AS place,
       CAST(b.kosov AS CHAR) AS pieces, DATE_FORMAT(lot.rok_trajanja,'%Y-%m-%d') AS expiry,
@@ -57,9 +59,8 @@ export async function readLots(db: Prisma.TransactionClient, productIds: string[
   `;
   for (const row of rows) {
     const group = result.get(row.productId) ?? [];
-    group.push(row);
+    group.push({ ...row, status: expiryStatus(expiryDay(row.expiry, row.precision), today) });
     result.set(row.productId,group);
   }
   return result;
 }
-
