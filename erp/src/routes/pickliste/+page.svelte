@@ -244,9 +244,10 @@
         </section>
         <section class="panel">
           <h2>Dnevnik premikov · {m.code}</h2>
+          <p>Tu so zadnji potrjeni premiki picklist. <a href={base+'/premiki?avtomat='+encodeURIComponent(m.code)}>Poglej zgodovino iz Excela za ta avtomat</a> · <a href={base+'/premiki'}>Vsi dogodki iz Excela</a></p>
           {#each v.history as item (item.key)}
             <div class="line heading"><div><strong>{movements[item.type]} · {item.product}</strong><p class="muted">{item.source} → {item.destination} · {item.at}</p></div><strong>{item.qty} kos</strong></div>
-          {:else}<p class="muted">Za ta avtomat še ni potrjenih premikov.</p>{/each}
+          {:else}<p class="muted">Za ta avtomat še ni potrjenih premikov picklist v ERP.</p>{/each}
         </section>
       {:else}
         <p class="notice">V testni bazi ni avtomatov.</p>
