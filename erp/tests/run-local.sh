@@ -44,7 +44,7 @@ catalog < "$workspace/FuelMe_katalog_picklist/db/002_pravila_zaloge.sql"
 catalog < "$workspace/FuelMe_katalog_picklist/db/003_katalog_in_avtomati.sql"
 sed -e "s/(502,'P001','2031-05-01','MESEC')/(502,'P001','2031-05-01','DAN')/" -e "s/(503,'P001',NULL,NULL)/(503,'P003',NULL,NULL)/" "$dbroot/zaloga-preview/fixture.sql" | catalog
 catalog -e "INSERT INTO serije_zaloge(id,izdelek_id,rok_trajanja,natancnost_roka) VALUES (505,'P001','2032-04-04','DAN'); INSERT INTO premiki_zaloge(idempotencijski_kljuc,tip,serija_id,kosov,do_mesta_id) VALUES ('celovita-qa-untouched','ZACETNO',505,7,(SELECT id FROM mesta_zaloge WHERE oznaka='SKLADISCE'));"
-for sql in "$app"/db/006*.sql "$app"/db/007*.sql; do
+for sql in "$app"/db/006*.sql "$app"/db/007*.sql "$app"/db/008*.sql "$app"/db/009*.sql; do
   test -f "$sql" || { echo "Manjka migracija: $sql"; exit 1; }
   catalog < "$sql"
 done

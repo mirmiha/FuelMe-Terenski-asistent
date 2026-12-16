@@ -173,15 +173,21 @@ async function page(path) {
 }
 const pickSnapshot = () => sql(`SELECT * FROM polnitve ORDER BY id;
 SELECT * FROM pick_dokumenti ORDER BY polnitev_id;
-SELECT * FROM postavke_polnitve ORDER BY id;`);
+SELECT * FROM postavke_polnitve ORDER BY id;
+SELECT * FROM pick_skeni ORDER BY polnitev_id,koda;
+SELECT * FROM pick_ean ORDER BY koda;`);
 const beforePick = pickSnapshot();
 const overview = await page(picks);
 assert.match(overview,/<h1\b[^>]*>Pickliste<\/h1>/);
 assert.match(overview,/BinGym/);
 const main = overview.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0];
 assert.ok(main);
-assert.match(main,/href="[^"]*\/polnjenje"/);
-assert.doesNotMatch(main,/<(?:form|input|select|textarea)\b/i);
+assert.match(main,/<input\b[^>]*type="search"/i);
+assert.match(main,/<input\b[^>]*type="checkbox"/i);
+assert.doesNotMatch(main,/<form\b/i);
+const selectedOverview = await page(picks+'?avtomat=1');
+assert.match(selectedOverview,/href="[^"]*\/polnjenje\?avtomat=1"/);
+assert.doesNotMatch(selectedOverview.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0] ?? '',/<form\b/i);
 assert.match(await page(picks+'?picklista=neveljavna'),/Izbrana picklista ne obstaja/);
 
 const fillPage = await page(filling+'?avtomat=1');
@@ -213,11 +219,11 @@ const afterCreate = pickSnapshot();
 assert.notEqual(afterCreate,beforePick);
 assert.equal(snapshot(),after,'Ustvarjanje osnutka ne sme premakniti zaloge ali spremeniti kataloga.');
 
-const collapsed = await page(picks);
+const collapsed = await page(picks+'?avtomat=1');
 const machineSection = collapsed.match(/<section\b[^>]*aria-labelledby="machine-1"[^>]*>[\s\S]*?<\/section>/)?.[0];
 assert.ok(machineSection?.includes(name),'Osnutek mora biti med picklistami izbranega avtomata.');
 assert.ok(machineSection.includes(`id="pick-${doc}" aria-expanded="false"`));
-assert.ok(machineSection.includes(`/pickliste?picklista=${doc}#pick-${doc}"`));
+assert.match(machineSection,new RegExp(`/pickliste\\?[^\"]*picklista=${doc}#pick-${doc}\"`));
 assert.match(machineSection,/<time datetime="2030-05-04"[^>]*>04\.05\.2030<\/time>/);
 assert.match(machineSection,/Osnutek/);
 assert.equal(pickSnapshot(),afterCreate,'Branje seznama picklist ne sme spreminjati podatkov.');

@@ -178,11 +178,25 @@ async function insertId(tx: Tx) {
   return Number(row.id);
 }
 
+async function locationMachines(tx: Tx) {
+  const rows = await tx.$queryRaw<{id:number; code:string; name:string; address:string; openCount:bigint}[]>`
+    SELECT a.id, a.oznaka AS code, l.naziv AS name,
+      CONCAT_WS(', ', NULLIF(TRIM(l.ulica), ''),
+        NULLIF(CONCAT_WS(' ', NULLIF(TRIM(l.posta), ''), NULLIF(TRIM(l.kraj), '')), '')) AS address,
+      COALESCE(open_docs.openCount, 0) AS openCount
+    FROM avtomati a JOIN lokacije l ON l.id=a.lokacija_id
+    LEFT JOIN (
+      SELECT h.avtomat_id, COUNT(*) AS openCount
+      FROM polnitve h JOIN pick_dokumenti p ON p.polnitev_id=h.id
+      WHERE p.status <> 'ZAKLJUCENO' GROUP BY h.avtomat_id
+    ) open_docs ON open_docs.avtomat_id=a.id
+    ORDER BY a.id`;
+  return rows.map(row => ({ ...row, id: Number(row.id), openCount: Number(row.openCount) }));
+}
+
 export async function pickView(machine: number | undefined, selected: number | undefined) {
   return connection().$transaction(async tx => {
-    const machineRows = await tx.$queryRaw<{id:number; code:string; name:string}[]>`
-      SELECT a.id,a.oznaka AS code,l.naziv AS name FROM avtomati a JOIN lokacije l ON l.id=a.lokacija_id ORDER BY a.id`;
-    const machines = machineRows.map(row=>({...row,id:Number(row.id)}));
+    const machines = await locationMachines(tx);
     const active = machines.find(row => row.id === machine) ?? machines[0];
     if (!active) return { machines, active, docs: [], doc: undefined, lines: [], slots: [], history: [], plan: null, staged: [], scanStamp: null, pending:[], catalog:[] };
     const docs = await documentQuery(tx,active.id);
@@ -223,10 +237,7 @@ export async function pickView(machine: number | undefined, selected: number | u
 export async function pickOverview(selected?: number) {
   type OverviewDocument = Pick<Document, 'id' | 'name' | 'day' | 'status'>;
   return connection().$transaction(async tx => {
-    const machineRows = await tx.$queryRaw<{ id: number; code: string; name: string }[]>`
-      SELECT a.id, a.oznaka AS code, l.naziv AS name
-      FROM avtomati a JOIN lokacije l ON l.id=a.lokacija_id ORDER BY a.id`;
-    const machines = machineRows.map(row => ({ ...row, id: Number(row.id), docs: [] as OverviewDocument[] }));
+    const machines = (await locationMachines(tx)).map(row => ({ ...row, docs: [] as OverviewDocument[] }));
     const byId = new Map(machines.map(machine => [machine.id, machine]));
     const documentRows = await tx.$queryRaw<(OverviewDocument & { machine: number })[]>`
       SELECT h.id, h.avtomat_id AS machine, p.naziv AS name,

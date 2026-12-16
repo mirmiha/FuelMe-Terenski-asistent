@@ -318,15 +318,15 @@
   .scan{flex:1 1 16rem}
   .field input,.field select{width:100%;min-width:0;min-height:44px}
   .help,.item span{color:#5f5349;font-size:.95rem}
-  .notice{background:#fff4ea;padding:.75rem;border-radius:.55rem;overflow-wrap:anywhere}
+  .notice{background:#fff4ea;padding:.75rem;border-radius:4px;overflow-wrap:anywhere}
   .sessions,.lines{padding:0;list-style:none}
-  .sessions li,.lines li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;padding:.65rem 0;border-bottom:1px solid #e8dfd6}
+  .sessions li,.lines li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;padding:.65rem 0;border-bottom:1px solid #d6dde4}
   .item{display:grid;flex:1 1 15rem}
   .qty{width:6.25rem;min-height:44px}
   .finish{margin-top:1.25rem;align-items:center}
   .finish input{accent-color:#e8621a}
-  .count-box{margin-top:1rem;padding-top:1rem;border-top:1px solid #e8dfd6}
-  .count-dialog{width:min(42rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);padding:clamp(1rem,3vw,1.5rem);border:1px solid #e8dfd6;border-radius:1rem;color:inherit;background:#fff;box-shadow:0 1rem 2.5rem #241a1433;overflow:auto}
+  .count-box{margin-top:1rem;padding-top:1rem;border-top:1px solid #d6dde4}
+  .count-dialog{width:min(42rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);padding:clamp(1rem,3vw,1.5rem);border:1px solid #d6dde4;border-radius:4px;color:inherit;background:#fff;box-shadow:0 1rem 2.5rem #241a1433;overflow:auto}
   .count-dialog::backdrop{background:#241a1466}
   .count-dialog .count-box{margin:0;padding:0;border:0}
   .count-box h3{margin:0}
@@ -338,7 +338,7 @@
   .scanned-code{font-variant-numeric:tabular-nums;color:#5f5349;font-size:.9rem;overflow-wrap:anywhere}
   .posting{scroll-margin-top:1rem}
   .posting-lines{list-style:none;padding:0}
-  .posting-lines li{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem 1rem;border-bottom:1px solid #e8dfd6;padding:.65rem 0}
+  .posting-lines li{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem 1rem;border-bottom:1px solid #d6dde4;padding:.65rem 0}
   .posting-lines dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;margin:0;flex:0 1 19rem;max-width:100%}
   .posting-lines dt{font-size:.83rem;color:#5f5349}.posting-lines dd{margin:0;font-variant-numeric:tabular-nums;font-weight:700}
   .posting h2:focus{outline:none}

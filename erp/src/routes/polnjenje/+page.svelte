@@ -1,5 +1,6 @@
 <script lang="ts">
   import { base } from '$app/paths';
+  import PickLocations from '$lib/PickLocations.svelte';
   import AppShell from '$lib/AppShell.svelte';
   import { tick } from 'svelte';
   import { deserialize, enhance } from '$app/forms';
@@ -90,13 +91,9 @@
       {:else if data.view.active}
         {@const v = data.view}
         {@const m = data.view.active}
-        <nav class="machine-links" aria-label="Izberi avtomat">
-          {#each v.machines as machine (machine.id)}
-            <a class="button secondary" aria-current={machine.id===m.id?'page':undefined} href={path(machine.id)}>{machine.code === machine.name ? machine.name : machine.code+' · '+machine.name}</a>
-          {/each}
-        </nav>
+        <PickLocations machines={v.machines} active={m} route="polnjenje">
         <details class="stage">
-          <summary>{m.name} · Stanje spiral ({v.slots.length})</summary>
+          <summary>Stanje spiral ({v.slots.length})</summary>
           <div class="slots">{#each v.slots as slot (slot.id)}
             <div><strong>{slot.label} · {slot.qty}/{slot.capacity}</strong><span>{slot.name}</span></div>
           {:else}<p class="empty-slots">Razporeditev spiral še ni vnesena.</p>{/each}</div>
@@ -239,7 +236,7 @@
           <h2>Pickliste za {m.code}</h2>
           {#each v.docs as doc (doc.id)}
             <div class="line heading"><div><strong>{doc.name}</strong><p class="muted">{date(doc.day)}</p></div>
-              <div class="row-actions"><span class="chip">{status[doc.status]}</span><a class="button secondary" aria-label={'Odpri '+doc.name} href={path(m.id,doc.id)}>Odpri picklisto</a></div>
+              <div class="row-actions"><span class="chip">{status[doc.status]}</span><a class="button secondary" aria-label={'Odpri '+doc.name} href={path(m.id,doc.id)+'#document'}>Odpri picklisto</a></div>
             </div>
           {:else}<p class="muted">Ta avtomat še nima picklist.</p>{/each}
           {#if v.doc}<a class="button secondary" href={path(m.id)}>Nova picklista</a>{/if}
@@ -251,17 +248,16 @@
             <div class="line heading"><div><strong>{movements[item.type]} · {item.product}</strong><p class="muted">{item.source} → {item.destination} · {item.at}</p></div><strong>{item.qty} kos</strong></div>
           {:else}<p class="muted">Za ta avtomat še ni potrjenih premikov picklist v ERP.</p>{/each}
         </section>
+        </PickLocations>
       {:else}
         <p class="notice">V testni bazi ni avtomatov.</p>
       {/if}
     </main>
 </AppShell>
 <style>
-  main {max-width:1250px;margin:auto;padding:25px clamp(16px,4vw,48px) 60px}
-  .machine-links,.row-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-  .machine-links {margin:16px 0}
-  .machine-links a[aria-current] {border-color:#b44b15;color:#87350e;background:#fce6d8}
-  .stage {background:#141210;border-radius:12px;padding:4px 18px;color:#f7f5f2}
+  main {max-width:1660px;margin:auto;padding:22px clamp(12px,3vw,38px) 60px}
+  .row-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .stage {margin-top:12px;background:#283440;border-radius:4px;padding:4px 18px;color:#f7f5f2}
   summary {cursor:pointer;font-weight:700;padding:11px 0}
   .stage summary:focus-visible {outline-color:#ffab76}
   .stage .slots {margin:6px 0 14px}
@@ -274,23 +270,23 @@
   .row-actions input {width:5rem;min-height:44px}
   button:disabled {opacity:.55;cursor:not-allowed}
   .slots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-  .slots div {min-width:0;display:grid;gap:4px;padding:9px;border-radius:6px;border:1px solid #665040;background:#1f1a16}
+  .slots div {min-width:0;display:grid;gap:4px;padding:9px;border-radius:4px;border:1px solid #526172;background:#344454}
   .empty-slots {grid-column:1/-1}
-  .slots span {font-size:.86rem;color:#ded4ca;overflow-wrap:anywhere}
+  .slots span {font-size:.86rem;color:#edf1f5;overflow-wrap:anywhere}
   .panel {padding:clamp(16px,3vw,26px);margin-top:16px}
   @media(min-width:950px) {
     .draft {display:grid;grid-template-columns: minmax(0,1fr) minmax(0,2fr);gap:14px;align-items:center}
   }
   .heading {display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere}
-  .line {border-top:1px solid #ddd4ca;padding:13px 0;margin-top:8px}
+  .line {border-top:1px solid #d6dde4;padding:13px 0;margin-top:8px}
   .fields {display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:14px 0}
   .fields label {flex:1 1 155px;min-width:0;display:grid;gap:4px;font-weight:700}
   .fields input {width:100%;min-height:44px}
   .fields select {min-width:0;width:100%;min-height:44px;font:inherit}
-  .chip {border-radius:999px;padding:3px 10px;background:#f8dfcf;color:#712f0b;font-size:.9rem;font-weight:700}
-  .muted,.hint {color:#5f564e}
+  .chip {border-radius:4px;padding:3px 10px;background:#f8dfcf;color:#712f0b;font-size:.9rem;font-weight:700}
+  .muted,.hint {color:#526172}
   p {margin:.25rem 0 .5rem}
-  .notice {padding:10px 14px;background:#fdf1e8;border:1px solid #d4a889;border-radius:8px;margin-top:12px}
+  .notice {padding:10px 14px;background:#fdf1e8;border:1px solid #d4a889;border-radius:4px;margin-top:12px}
   @media(max-width:820px) {
     .slots {grid-template-columns:repeat(2,minmax(0,1fr))}
   }

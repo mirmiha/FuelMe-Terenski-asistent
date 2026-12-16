@@ -21,15 +21,15 @@
 </header>
 {@render children()}
 <style>
-  .fuelme-bar {background:#0c0b0a;color:#f7f2eb;border-bottom:1px solid #3c3028}
-  .bar-inner {width:min(100%,1660px);margin:auto;display:flex;align-items:center;gap:22px;padding:8px clamp(12px,3vw,38px)}
+  .fuelme-bar {background:#202832;color:#f7f2eb;border-bottom:1px solid #36414d}
+  .bar-inner {width:min(100%,1660px);margin:auto;display:flex;align-items:center;gap:18px;padding:8px clamp(12px,3vw,38px)}
   .brand {display:flex;align-items:center;flex:none}
   .brand img {display:block;width:132px;height:auto;object-fit:contain}
   nav {display:flex;gap:5px}
-  nav a,.sign-out {min-height:44px;padding:.5rem 1rem;border:1px solid transparent;border-radius:999px;color:#f7f2eb;text-decoration:none;display:inline-flex;align-items:center;font-weight:700}
+  nav a,.sign-out {min-height:44px;padding:.5rem 1rem;border:1px solid transparent;border-radius:4px;color:#f7f2eb;text-decoration:none;display:inline-flex;align-items:center;font-weight:700}
   nav a[aria-current] {background:#e8621a24;border-color:#e8621a75;color:#ffab76}
   nav a:hover,.sign-out:hover {background:#ffffff16}
-  .sign-out {background:none;border-color:#68584d}
+  .sign-out {background:none;border-color:#64717e}
   form {margin-left:auto}
   .fuelme-bar :focus-visible {outline-color:#ff7a2e}
   @media (max-width:920px) {
