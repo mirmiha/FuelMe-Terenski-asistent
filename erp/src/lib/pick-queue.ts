@@ -1,4 +1,4 @@
-// En Enter je en dogodek. Naslednji zapis uporabi stanje, potrjeno s prejšnjim.
+// En sken je en dogodek. Naslednji zapis uporabi stanje, potrjeno s prejšnjim.
 export function scanQueue(send: (code:string,stamp:string)=>Promise<string>, refresh:()=>Promise<void>) {
   const queue:string[] = [];
   let running = false;

@@ -5,6 +5,8 @@ import { parse } from 'devalue';
 const origin = process.env.ORIGIN;
 const base = '/erp-picklist-test';
 const route = base+'/inventura';
+const picks = base+'/pickliste';
+const filling = base+'/polnjenje';
 assert.equal(process.env.FUELME_DB_HOST,'127.0.0.1');
 assert.equal(process.env.FUELME_DB_NAME,'fuelme_local_picklist_catalog');
 assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/);
@@ -24,7 +26,9 @@ const catalog=()=>sql('SELECT koda,izdelek_id,kosov_v_pakiranju FROM crtne_kode 
 const originalCatalog=catalog();
 const suppliedPassword = (await readFile(process.env.FUELME_QA_PASSWORD_FILE,'utf8')).trim();
 const get = (path,cookie='') => fetch(origin+path,{headers:{cookie},redirect:'manual'});
-assert.equal((await get(route)).status,303);
+for (const path of [route,picks,filling]) assert.equal((await get(path)).status,303);
+const loginPage = await get(base+'/prijava');
+assert.equal(loginPage.headers.get('referrer-policy'),'same-origin');
 const login = await fetch(origin+base+'/prijava',{
   headers:{origin,accept:'text/html'},method:'POST',redirect:'manual',body:new URLSearchParams({password:suppliedPassword})
 });
@@ -57,8 +61,13 @@ await action('start',{place:'4294967295'},404);
 const first=(await action('scan',{id,code:']E00209990000001'},200)).data.draft;
 assert.equal(first.product,'','Tudi EAN, ki obstaja v katalogu, mora odpreti prazen obrazec');
 assert.equal(first.code,'0209990000001','Začetna ničla se mora ohraniti');
+const pack=(await action('scan',{id,code:'0209990000002'},200)).data.draft;
+assert.equal(pack.product,'');
+assert.equal(pack.suggestion.product,'P001');
+assert.equal(pack.suggestion.pack,12);
 const unknown=(await action('scan',{id,code:'0000000000012'},200)).data.draft;
 assert.equal(unknown.product,'');
+assert.equal(unknown.suggestion,undefined);
 const native=await fetch(origin+route+'?/scan&popis='+id,{
   method:'POST',headers:{cookie,origin,accept:'text/html'},body:new URLSearchParams({id,code:'0000000000012'})
 });
@@ -153,9 +162,64 @@ assert.doesNotMatch(blockedView,/name="stamp" value="[a-f0-9]{64}"/);
 await action('finish',{id:blocked,stamp:'a'.repeat(64),confirmed:'yes'},[409,503]);
 assert.equal(snapshot(),after);
 const stock=await(await get(base+'/?q=P001',cookie)).text();
-const pick=await(await get(base+'/pickliste',cookie)).text();
 assert.match(stock,/Namizni pregled zaloge/);
 assert.match(stock,/Skladišče<\/dt><dd[^>]*>26 kos/);
 assert.match(stock,/10\.\s*02\.\s*2031 \(dan\)<\/span><\/div><strong[^>]*>6 kos/);
-assert.match(pick,/BinGym/);
-console.log('HTTP/MariaDB: skeniranje, obvezni podatki, potrditev, 8 → 12, znižanje, nov rok, zastarel pregled, idempotenca, avtomat, zaloga in pickliste: OK');
+
+async function page(path) {
+  const response = await get(path,cookie);
+  assert.equal(response.status,200,path);
+  return response.text();
+}
+const pickSnapshot = () => sql(`SELECT * FROM polnitve ORDER BY id;
+SELECT * FROM pick_dokumenti ORDER BY polnitev_id;
+SELECT * FROM postavke_polnitve ORDER BY id;`);
+const beforePick = pickSnapshot();
+const overview = await page(picks);
+assert.match(overview,/<h1\b[^>]*>Pickliste<\/h1>/);
+assert.match(overview,/BinGym/);
+const main = overview.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0];
+assert.ok(main);
+assert.match(main,/href="[^"]*\/polnjenje"/);
+assert.doesNotMatch(main,/<(?:form|input|select|textarea)\b/i);
+assert.match(await page(picks+'?picklista=neveljavna'),/Izbrana picklista ne obstaja/);
+
+const fillPage = await page(filling+'?avtomat=1');
+assert.match(fillPage,/<h1\b[^>]*>Polnjenje<\/h1>/);
+assert.match(fillPage,/Grem polnit/);
+assert.match(fillPage,/action="\?\/create(?:&amp;|&)avtomat=1"/);
+const key = fillPage.match(/name="key" value="([a-f0-9-]{36})"/)?.[1];
+assert.ok(key,'Obrazec za ustvarjanje mora vsebovati ključ zahteve.');
+const name = 'QA pregled pickliste';
+const day = '2030-05-04';
+const createAt = path => fetch(origin+path+'?/create&avtomat=1',{
+  method:'POST',redirect:'manual',headers:{cookie,origin,accept:'text/html'},
+  body:new URLSearchParams({machine:'1',key,name,day})
+});
+assert.equal((await createAt(picks)).status,405);
+assert.equal(pickSnapshot(),beforePick,'Branje pregleda in zavrnjen POST ne smeta zapisati pickliste.');
+assert.equal(snapshot(),after);
+
+const created = await createAt(filling);
+assert.equal(created.status,303);
+const location = created.headers.get('location');
+assert.ok(location);
+const createdUrl = new URL(location,origin);
+const doc = createdUrl.searchParams.get('picklista');
+assert.equal(createdUrl.pathname,filling);
+assert.equal(createdUrl.searchParams.get('avtomat'),'1');
+assert.match(doc ?? '',/^\d+$/);
+const afterCreate = pickSnapshot();
+assert.notEqual(afterCreate,beforePick);
+assert.equal(snapshot(),after,'Ustvarjanje osnutka ne sme premakniti zaloge ali spremeniti kataloga.');
+
+const collapsed = await page(picks);
+const machineSection = collapsed.match(/<section\b[^>]*aria-labelledby="machine-1"[^>]*>[\s\S]*?<\/section>/)?.[0];
+assert.ok(machineSection?.includes(name),'Osnutek mora biti med picklistami izbranega avtomata.');
+assert.ok(machineSection.includes(`id="pick-${doc}" aria-expanded="false"`));
+assert.ok(machineSection.includes(`/pickliste?picklista=${doc}#pick-${doc}"`));
+assert.match(machineSection,/<time datetime="2030-05-04"[^>]*>04\.05\.2030<\/time>/);
+assert.match(machineSection,/Osnutek/);
+assert.equal(pickSnapshot(),afterCreate,'Branje seznama picklist ne sme spreminjati podatkov.');
+assert.equal(snapshot(),after);
+console.log('HTTP/MariaDB: skeniranje, knjiženje inventure, zaloga, urejanje v Polnjenju in bralni pregled Picklist: OK');

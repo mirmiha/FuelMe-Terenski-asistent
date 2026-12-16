@@ -220,6 +220,36 @@ export async function pickView(machine: number | undefined, selected: number | u
   });
 }
 
+export async function pickOverview(selected?: number) {
+  type OverviewDocument = Pick<Document, 'id' | 'name' | 'day' | 'status'>;
+  return connection().$transaction(async tx => {
+    const machineRows = await tx.$queryRaw<{ id: number; code: string; name: string }[]>`
+      SELECT a.id, a.oznaka AS code, l.naziv AS name
+      FROM avtomati a JOIN lokacije l ON l.id=a.lokacija_id ORDER BY a.id`;
+    const machines = machineRows.map(row => ({ ...row, id: Number(row.id), docs: [] as OverviewDocument[] }));
+    const byId = new Map(machines.map(machine => [machine.id, machine]));
+    const documentRows = await tx.$queryRaw<(OverviewDocument & { machine: number })[]>`
+      SELECT h.id, h.avtomat_id AS machine, p.naziv AS name,
+        DATE_FORMAT(h.datum,'%Y-%m-%d') AS day, p.status
+      FROM polnitve h JOIN pick_dokumenti p ON p.polnitev_id=h.id
+      ORDER BY h.id DESC`;
+
+    let doc: (OverviewDocument & { machine: number }) | undefined;
+    for (const row of documentRows) {
+      const machine = byId.get(Number(row.machine));
+      if (!machine) continue;
+      const summary = { id: Number(row.id), name: row.name, day: row.day, status: row.status };
+      machine.docs.push(summary);
+      if (summary.id === selected) doc = { ...summary, machine: machine.id };
+    }
+    if (!doc) return { machines, detail: null };
+
+    const lines = (await lineQuery(tx, doc.id)).filter(line => line.planned > 0);
+    const pending = doc.status === 'OSNUTEK' ? await unassigned(tx, doc.id) : [];
+    return { machines, detail: { doc, lines, pending } };
+  });
+}
+
 export async function mutatePick(action: string, form: FormData) {
   return connection().$transaction(tx => applyPick(tx, action, form),
     { maxWait: 5000, timeout: 15000, isolationLevel: 'ReadCommitted' });

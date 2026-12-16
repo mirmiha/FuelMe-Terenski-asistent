@@ -5,11 +5,14 @@
   import { afterNavigate, invalidateAll } from '$app/navigation';
   import AppShell from '$lib/AppShell.svelte';
   import InventoryProductPicker from '$lib/InventoryProductPicker.svelte';
-  import { decodeInventoryCode, inventoryMax } from '$lib/inventory-code';
+  import { autoScan } from '$lib/auto-scan';
+  import { decodeInventoryCode, inventoryMax, type CountDraft } from '$lib/inventory-code';
   import type { SubmitFunction } from '@sveltejs/kit';
   import type { PageProps } from './$types';
   let { data, form }: PageProps = $props();
   let scanField = $state<HTMLInputElement>();
+  let countDialog = $state<HTMLDialogElement>();
+  let recordNotice = $state<HTMLParagraphElement>();
   let productSearch = $state<HTMLInputElement>();
   let expiryField = $state<HTMLInputElement>();
   let quantityField = $state<HTMLInputElement>();
@@ -19,6 +22,7 @@
   let hydrated = $state(false);
   let productId = $state('');
   let productError = $state('');
+  let quantityError = $state('');
   let reviewHeading = $state<HTMLHeadingElement>();
   const target = `${base}/inventura`;
   const review = $derived(data.posting);
@@ -26,20 +30,30 @@
   const reviewUrl = $derived(`${target}?popis=${data.current?.id}&potrdi=1#inventory-review`);
   const countUrl = $derived(`${target}?popis=${data.current?.id}`);
   const actionFor = (action: string) => `?/${action}&popis=${data.current?.id ?? ''}`;
-  const draft = $derived(form && 'draft' in form && form.draft?.token!==cancelled ? form.draft : undefined);
+  const actionDraft = $derived(form && 'draft' in form ? form.draft : undefined);
+  const draft = $derived(actionDraft?.token!==cancelled ? actionDraft : undefined);
+  // Ob neuspešnem shranjevanju strežnik vrne le vpisane vrednosti.
+  let scanned = $state<CountDraft>();
+  const suggestion = $derived(draft?.suggestion ?? (draft && draft.token === scanned?.token ? scanned.suggestion : undefined));
   const qrProduct = $derived(draft && decodeInventoryCode(draft.code)?.kind==='product' ? data.products.find(row=>row.id===draft.code) : undefined);
-  const message = $derived(form && 'message' in form ? form.message : '');
+  const message = $derived(actionDraft?.token!==cancelled && form && 'message' in form ? form.message : '');
   const total = $derived(data.lines.reduce((sum,line)=>sum+line.pieces,0));
   function dateLabel(iso:string) { const [y,m,d]=iso.split('-'); return `${Number(d)}. ${Number(m)}. ${y}`; }
   const deltaLabel = (n:number) => n>0 ? `+${n}` : String(n);
   async function focusStep() {
     await tick();
     if (data.current?.closed) return;
-    if (review) reviewHeading?.focus({preventScroll:true});
-    else if (draft && qrProduct) expiryField?.focus();
-    else if (draft && suggestionButton) suggestionButton.focus();
-    else if (draft) productSearch?.focus();
-    else scanField?.focus();
+    if (review) {
+      reviewHeading?.focus({preventScroll:true});
+    } else if (draft) {
+      if (countDialog && !countDialog.open) countDialog.showModal();
+      if (recordNotice) recordNotice.focus();
+      else if (qrProduct || productId) expiryField?.focus();
+      else if (suggestionButton) suggestionButton.focus();
+      else productSearch?.focus();
+    } else {
+      scanField?.focus();
+    }
   }
   onMount(() => {
     hydrated=true;
@@ -48,7 +62,7 @@
   });
   afterNavigate(({from,to}) => {
     if (from && from.url.searchParams.get('popis') !== to?.url.searchParams.get('popis')) {
-      productId=''; productError=''; cancelled='';
+      productId=''; productError=''; quantityError=''; cancelled='';
     }
     void focusStep();
   });
@@ -61,9 +75,9 @@
     if (!quantityField) return;
     const quantity = quantityField.valueAsNumber || 0;
     if (quantityField.validity.badInput || quantity < 0 || !Number.isInteger(quantity) || quantity + pack > inventoryMax) {
-      productError = 'Preveri število kosov pred dodajanjem pakiranja.';
+      quantityError = 'Preveri število kosov pred dodajanjem pakiranja.';
     } else {
-      productError = '';
+      quantityError = '';
       quantityField.value = String(quantity + pack);
     }
     quantityField.focus();
@@ -74,24 +88,28 @@
     if(type==='/record' && !formData.get('product')) {
       cancel(); productError='Izberi izdelek s seznama zadetkov.'; productSearch?.focus(); return;
     }
+    if (type==='/record' && draft?.suggestion) scanned=draft;
     busy=true;
     return async ({update,result}) => {
       try {
-        if (result.type==='success' && type==='/scan') {productError='';productId='';}
+        if (result.type==='success' && type==='/scan') {
+          productError=''; quantityError=''; productId='';
+        }
         await update({reset:result.type==='success',invalidateAll:result.type==='success' && type!=='/scan'});
         if (result.type==='failure' && result.status===409) await invalidateAll();
-        await tick();
-        if (result.type==='success' && type!=='/start') {
-          await focusStep();
-        }
       } finally { busy=false; }
+      if (type==='/scan' || type==='/record' || (result.type==='success' && type!=='/start')) {
+        await focusStep();
+        if (type==='/scan' && result.type==='failure') scanField?.select();
+      }
     };
   };
   async function cancelEntry() {
+    if (busy) return;
+    countDialog?.close();
     if (draft) cancelled=draft.token;
-    productId=''; productError='';
-    await tick();
-    scanField?.focus();
+    productId=''; productError=''; quantityError='';
+    await focusStep();
   }
 </script>
 
@@ -135,68 +153,88 @@
           {#if !data.current.closed && !isWarehouse} · Popis avtomata ne spremeni zaloge, ker ta sledi posameznim spiralam.{:else if data.current.closed && !data.current.booked} · Brez knjiženja zaloge.{/if}
         </p>
         {#if !data.current.closed && !review}
-          {#if !draft}
+          {#if hydrated || !draft}
             <form method="POST" action={actionFor('scan')} class="inline" use:enhance={enhanced}>
               <input type="hidden" name="id" value={data.current.id}>
               <div class="field scan">
                 <label for="inventory-scan">Skeniraj EAN ali QR</label>
-                <input id="inventory-scan" name="code" bind:this={scanField} maxlength="128" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Čakam na sken…" aria-describedby="scan-help" readonly={busy}>
+                <input id="inventory-scan" name="code" bind:this={scanField} use:autoScan maxlength="128" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Čakam na sken…" aria-describedby="scan-help" readonly={busy || !!draft}>
               </div>
-              <button disabled={busy}>{busy ? 'Odpiram…' : 'Odpri vnos'}</button>
+              <button disabled={busy || !!draft}>{busy && !draft ? 'Odpiram…' : 'Odpri vnos'}</button>
             </form>
-            <p class="help" id="scan-help">Skeniraj kodo ali jo vpiši in pritisni Enter.</p>
-          {:else}
-            <form method="POST" action={actionFor('record')} class="count-box" use:enhance={enhanced}>
-              <div class="top"><h3>Vnos izdelka</h3><span class="scanned-code">{qrProduct ? 'P-šifra' : 'EAN'} <strong>{draft.code}</strong></span></div>
-              <input type="hidden" name="id" value={data.current.id}>
-              <input type="hidden" name="token" value={draft.token}>
-              <input type="hidden" name="code" value={draft.code}>
-              {#if hydrated && draft.suggestion}
-                {@const hint = draft.suggestion}
-                {#if !productId}
-                  <button class="secondary suggestion" type="button" bind:this={suggestionButton} disabled={busy}
-                    onclick={() => { productId = hint.product; void picked(); }}>
-                    Izberi {hint.product} · {hint.name} ({hint.pack} kos v pakiranju)
-                  </button>
-                {:else if productId !== hint.product}
-                  <p class="notice" role="alert">Ta EAN je v katalogu povezan z izdelkom {hint.product} · {hint.name}. Preveri izbiro.</p>
+            <p class="help" id="scan-help">Sken samodejno odpre vnos. Ročno vpisano kodo potrdi z Enter.</p>
+          {/if}
+          {#if draft}
+            {#snippet countForm(sessionId: number)}
+              <form method="POST" action={actionFor('record')} class="count-box" use:enhance={enhanced}>
+                <div class="top"><h3 id="inventory-count-title">Vnos izdelka</h3><span class="scanned-code">{qrProduct ? 'P-šifra' : 'EAN'} <strong>{draft.code}</strong></span></div>
+                {#if message}
+                  <p class="notice" role="alert" tabindex="-1" bind:this={recordNotice}>{message}</p>
                 {/if}
-              {/if}
-              <div class="record-grid">
-                {#if qrProduct}
-                  <div class="field"><label for="fixed-product">Izdelek</label><input id="fixed-product" readonly value={qrProduct.id+' · '+qrProduct.naziv}>
-                    <input type="hidden" name="product" value={qrProduct.id}></div>
-                {:else if hydrated}
-                  <InventoryProductPicker products={data.products} bind:value={productId} bind:input={productSearch}
-                    onPick={picked} error={productError} />
-                {:else}
+                <input type="hidden" name="id" value={sessionId}>
+                <input type="hidden" name="token" value={draft.token}>
+                <input type="hidden" name="code" value={draft.code}>
+                {#if hydrated && suggestion}
+                  {@const hint = suggestion}
+                  {#if !productId}
+                    <button class="secondary suggestion" type="button" bind:this={suggestionButton} disabled={busy}
+                      onclick={() => { productId = hint.product; void picked(); }}>
+                      Izberi {hint.product} · {hint.name} ({hint.pack} kos v pakiranju)
+                    </button>
+                  {:else if productId !== hint.product}
+                    <p class="notice" role="alert">Ta EAN je v katalogu povezan z izdelkom {hint.product} · {hint.name}. Preveri izbiro.</p>
+                  {/if}
+                {/if}
+                <div class="record-grid">
+                  {#if qrProduct}
+                    <div class="field"><label for="fixed-product">Izdelek</label><input id="fixed-product" readonly value={qrProduct.id+' · '+qrProduct.naziv}>
+                      <input type="hidden" name="product" value={qrProduct.id}></div>
+                  {:else if hydrated}
+                    <InventoryProductPicker products={data.products} bind:value={productId} bind:input={productSearch}
+                      onPick={picked} error={productError} />
+                  {:else}
+                    <div class="field">
+                      <label for="count-product">Izdelek iz kataloga</label>
+                      <select id="count-product" name="product" required>
+                        <option value="">Izberi izdelek …</option>
+                        {#each data.products as product (product.id)}
+                          <option value={product.id} selected={product.id===draft.product}>{product.naziv} · {product.id}</option>
+                        {/each}
+                      </select>
+                    </div>
+                  {/if}
+                  <div class="field"><label for="count-expiry">Rok trajanja</label><input id="count-expiry" name="expiry" bind:this={expiryField} type="date" required value={draft.expiry}></div>
                   <div class="field">
-                    <label for="count-product">Izdelek iz kataloga</label>
-                    <select id="count-product" name="product" required>
-                      <option value="">Izberi izdelek …</option>
-                      {#each data.products as product (product.id)}
-                        <option value={product.id} selected={product.id===draft.product}>{product.naziv} · {product.id}</option>
-                      {/each}
-                    </select>
+                    <label for="count-quantity">Število kosov</label>
+                    <input id="count-quantity" bind:this={quantityField} name="quantity" type="number" inputmode="numeric" min="1" max={inventoryMax} step="1" required value={draft.quantity}
+                      aria-describedby={quantityError ? 'count-quantity-error' : undefined} oninput={() => { quantityError=''; }}>
+                    {#if suggestion && suggestion.product === productId}
+                      {@const pack = suggestion.pack}
+                      <button class="secondary" type="button" disabled={busy} onclick={() => addPack(pack)}>+ {pack} kos</button>
+                    {/if}
+                    {#if quantityError}<p class="notice" id="count-quantity-error" role="alert">{quantityError}</p>{/if}
                   </div>
-                {/if}
-                <div class="field"><label for="count-expiry">Rok trajanja</label><input id="count-expiry" name="expiry" bind:this={expiryField} type="date" required value={draft.expiry}></div>
-                <div class="field">
-                  <label for="count-quantity">Število kosov</label>
-                  <input id="count-quantity" bind:this={quantityField} name="quantity" type="number" inputmode="numeric" min="1" max={inventoryMax} step="1" required value={draft.quantity}>
-                  {#if draft.suggestion && draft.suggestion.product === productId}
-                    {@const pack = draft.suggestion.pack}
-                    <button class="secondary" type="button" disabled={busy} onclick={() => addPack(pack)}>+ {pack} kos</button>
+                </div>
+                <div class="inline count-buttons">
+                  <button disabled={busy}>{busy ? 'Shranjujem…' : 'Shrani in skeniraj naprej'}</button>
+                  {#if hydrated}
+                    <button class="secondary" type="button" disabled={busy} onclick={cancelEntry}>Prekliči vnos</button>
+                  {:else}
+                    <a class="button secondary" href={countUrl}>Prekliči vnos</a>
                   {/if}
                 </div>
-              </div>
-              <div class="inline count-buttons">
-                <button disabled={busy}>{busy ? 'Shranjujem…' : 'Shrani in skeniraj naprej'}</button>
-                <button class="secondary" type="button" disabled={busy} onclick={cancelEntry}>Prekliči vnos</button>
-              </div>
-            </form>
+              </form>
+            {/snippet}
+            {#if hydrated}
+              <dialog class="count-dialog" bind:this={countDialog} aria-labelledby="inventory-count-title"
+                oncancel={(event) => { event.preventDefault(); void cancelEntry(); }}>
+                {@render countForm(data.current.id)}
+              </dialog>
+            {:else}
+              {@render countForm(data.current.id)}
+            {/if}
           {/if}
-          <div class="status" aria-live="polite">{#if message}<p class="notice">{message}</p>{/if}</div>
+          <div class="status" aria-live="polite">{#if message && !draft}<p class="notice">{message}</p>{/if}</div>
         {/if}
       </section>
       {#if review && !data.current.closed}
@@ -288,13 +326,16 @@
   .finish{margin-top:1.25rem;align-items:center}
   .finish input{accent-color:#e8621a}
   .count-box{margin-top:1rem;padding-top:1rem;border-top:1px solid #e8dfd6}
+  .count-dialog{width:min(42rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);padding:clamp(1rem,3vw,1.5rem);border:1px solid #e8dfd6;border-radius:1rem;color:inherit;background:#fff;box-shadow:0 1rem 2.5rem #241a1433;overflow:auto}
+  .count-dialog::backdrop{background:#241a1466}
+  .count-dialog .count-box{margin:0;padding:0;border:0}
   .count-box h3{margin:0}
   .suggestion{margin-top:.75rem;overflow-wrap:anywhere}
   .record-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(8.5rem,1fr) minmax(7rem,1fr);align-items:start;gap:.75rem;margin-top:.85rem}
   .count-buttons{margin-top:1rem}
   .results-head p{margin:.2rem 0 0;color:#5f5349}
   .session-state{margin:.35rem 0 1rem;color:#5f5349}
-  .scanned-code{font-variant-numeric:tabular-nums;color:#5f5349;font-size:.9rem}
+  .scanned-code{font-variant-numeric:tabular-nums;color:#5f5349;font-size:.9rem;overflow-wrap:anywhere}
   .posting{scroll-margin-top:1rem}
   .posting-lines{list-style:none;padding:0}
   .posting-lines li{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem 1rem;border-bottom:1px solid #e8dfd6;padding:.65rem 0}
