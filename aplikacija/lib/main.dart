@@ -33,7 +33,10 @@ class Api {
       final response = await request.close().timeout(
         const Duration(seconds: 15),
       );
-      final content = await response.transform(utf8.decoder).join();
+      final content = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 15));
       final data = jsonDecode(content) as Map<String, dynamic>;
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw ApiException(data['message']?.toString() ?? 'Zahteva ni uspela.');
@@ -93,6 +96,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> login() async {
+    if (loading) return;
     if (password.text.isEmpty) {
       setState(() => error = 'Vnesite geslo.');
       return;
@@ -192,6 +196,7 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int tab = 0;
+  int stockVersion = 0;
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -207,8 +212,11 @@ class _ShellState extends State<Shell> {
       child: IndexedStack(
         index: tab,
         children: [
-          InventoryPage(api: widget.api),
-          const Center(child: Text('Zaloga')),
+          InventoryPage(
+            api: widget.api,
+            onConfirmed: () => setState(() => stockVersion++),
+          ),
+          StockPage(key: ValueKey(stockVersion), api: widget.api),
         ],
       ),
     ),
@@ -233,7 +241,12 @@ class _ShellState extends State<Shell> {
 
 class InventoryPage extends StatefulWidget {
   final Api api;
-  const InventoryPage({super.key, required this.api});
+  final VoidCallback onConfirmed;
+  const InventoryPage({
+    super.key,
+    required this.api,
+    required this.onConfirmed,
+  });
   @override
   State<InventoryPage> createState() => _InventoryPageState();
 }
@@ -332,11 +345,23 @@ class _InventoryPageState extends State<InventoryPage> {
         'token': entryToken,
       });
       if (!mounted) return;
-      await Navigator.of(context).push(
+      final confirmed = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
           builder: (_) => ReviewPage(api: widget.api, data: data),
         ),
       );
+      if (confirmed == true && mounted) {
+        setState(() {
+          ean.clear();
+          search.clear();
+          expiry.clear();
+          pieces.clear();
+          products = null;
+          selected = null;
+          entryToken = null;
+        });
+        widget.onConfirmed();
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => error = e.message);
     } finally {
@@ -475,23 +500,192 @@ class _InventoryPageState extends State<InventoryPage> {
   }
 }
 
-class ReviewPage extends StatelessWidget {
+class ReviewPage extends StatefulWidget {
   final Api api;
   final Map<String, dynamic> data;
   const ReviewPage({super.key, required this.api, required this.data});
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Pregled popisa')),
-    body: ListView(
-      children: (data['lines'] as List<dynamic>)
-          .map(
-            (line) => ListTile(
-              title: Text(line['productName'].toString()),
-              subtitle: Text('${line['expiry']}'),
-              trailing: Text('${line['counted']} kos'),
+  State<ReviewPage> createState() => _ReviewPageState();
+}
+
+class _ReviewPageState extends State<ReviewPage> {
+  bool loading = false;
+  String? error;
+  Future<void> confirm() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      await widget.api.request('POST', 'confirm', {
+        'id': widget.data['id'],
+        'stamp': widget.data['stamp'],
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Popis je potrjen.')));
+        Navigator.of(context).pop(true);
+      }
+    } on ApiException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = widget.data['lines'] as List<dynamic>;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pregled popisa')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Text(
+              'Preverite vse vrstice',
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
-          )
-          .toList(),
-    ),
+            const SizedBox(height: 8),
+            const Text(
+              'Vnos je shranjen v odprtem popisu. Vrnitev ga ne izbriše. Dodatni vnosi za isti rok se seštejejo.',
+            ),
+            const SizedBox(height: 16),
+            ...lines.map(
+              (line) => Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        line['productName'].toString(),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'P-koda: ${line['productId']}  ·  Rok: ${line['expiry'] ?? '–'}',
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Prej: ${line['before'] ?? '–'}    Prešteto: ${line['counted']}    Razlika: ${line['delta']}',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('confirm'),
+              onPressed: loading ? null : confirm,
+              child: Text(
+                loading
+                    ? 'Potrjujem …'
+                    : error == null
+                    ? 'Potrdi popis'
+                    : 'Poskusi znova',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class StockPage extends StatefulWidget {
+  final Api api;
+  const StockPage({super.key, required this.api});
+  @override
+  State<StockPage> createState() => _StockPageState();
+}
+
+class _StockPageState extends State<StockPage> {
+  List<dynamic>? lines;
+  String? error;
+  bool loading = false;
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  Future<void> refresh() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final data = await widget.api.request('GET', 'stock');
+      if (mounted) setState(() => lines = data['lines'] as List<dynamic>);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => error = 'Zaloge ni bilo mogoče prebrati.');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Zaloga',
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ),
+          IconButton(
+            key: const Key('stockRefresh'),
+            tooltip: 'Osveži zalogo',
+            onPressed: loading ? null : refresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      const Text('Trenutno stanje po izdelkih in roku uporabe.'),
+      const SizedBox(height: 20),
+      if (loading) const Center(child: CircularProgressIndicator()),
+      if (error != null) ...[
+        Text(
+          error!,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+        TextButton(onPressed: refresh, child: const Text('Poskusi znova')),
+      ],
+      if (!loading && error == null && lines != null && lines!.isEmpty)
+        const Text('Zaloga je prazna.'),
+      if (lines != null)
+        ...lines!.map(
+          (line) => Card(
+            child: ListTile(
+              title: Text(line['productName'].toString()),
+              subtitle: Text(
+                'P-koda: ${line['productId']}  ·  Rok: ${line['expiry'] ?? '–'}',
+              ),
+              trailing: Text(
+                '${line['pieces']} kos',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ),
+    ],
   );
 }
