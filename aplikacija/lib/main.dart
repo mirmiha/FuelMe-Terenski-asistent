@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'brand.dart';
+
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -67,13 +69,7 @@ class FuelMeApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'FuelMe',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff146c60)),
-      useMaterial3: true,
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
-      ),
-    ),
+    theme: fuelTheme(),
     home: LoginPage(api: api),
   );
 }
@@ -133,51 +129,66 @@ class _LoginPageState extends State<LoginPage> {
     body: SafeArea(
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
+            constraints: const BoxConstraints(maxWidth: 500),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.local_shipping_rounded,
-                  size: 56,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'FuelMe',
-                  style: Theme.of(context).textTheme.headlineLarge
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                const Text('Terenski asistent za pregled in popis zaloge.'),
-                const SizedBox(height: 32),
-                TextField(
-                  key: const Key('password'),
-                  controller: password,
-                  obscureText: true,
-                  onSubmitted: (_) => login(),
-                  decoration: const InputDecoration(
-                    labelText: 'Geslo',
-                    prefixIcon: Icon(Icons.lock_outline),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 32, 24, 36),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wordmark(),
                   ),
                 ),
-                if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            const TextSpan(text: 'TERENSKI '),
+                            TextSpan(
+                              text: 'ASISTENT',
+                              style: heading.copyWith(color: bright),
+                            ),
+                          ],
+                        ),
+                        style: heading,
                       ),
-                    ),
+                      const SizedBox(height: 10),
+                      const Text('Prijavite se za pregled in popis zaloge.'),
+                      const SizedBox(height: 28),
+                      TextField(
+                        key: const Key('password'),
+                        controller: password,
+                        obscureText: true,
+                        onSubmitted: (_) => login(),
+                        decoration: const InputDecoration(
+                          labelText: 'Geslo',
+                          prefixIcon: Icon(Icons.lock_outline),
+                        ),
+                      ),
+                      if (error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 20),
+                      FilledButton(
+                        key: const Key('login'),
+                        onPressed: loading ? null : login,
+                        child: Text(loading ? 'Prijavljanje …' : 'Prijava'),
+                      ),
+                    ],
                   ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  key: const Key('login'),
-                  onPressed: loading ? null : login,
-                  child: Text(loading ? 'Prijavljanje …' : 'Prijava'),
                 ),
               ],
             ),
@@ -201,11 +212,18 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('FuelMe'),
+      title: const Wordmark(),
       actions: const [
         Padding(
           padding: EdgeInsets.only(right: 20),
-          child: Icon(Icons.local_shipping_outlined),
+          child: Text(
+            'Terenski asistent',
+            style: TextStyle(
+              fontSize: 15,
+              color: muted,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ),
       ],
     ),
@@ -403,21 +421,35 @@ class _InventoryPageState extends State<InventoryPage> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text(
-          'Inventura',
-          style: Theme.of(context).textTheme.headlineMedium
-              ?.copyWith(fontWeight: FontWeight.bold),
+        const Text('INVENTURA', semanticsLabel: 'Inventura', style: heading),
+        const SizedBox(height: 20),
+        OutlinedButton.icon(
+          key: const Key('scan'),
+          onPressed: loading ? null : scan,
+          icon: const Icon(Icons.document_scanner_outlined, color: bright),
+          label: const Text('Skeniraj kodo'),
         ),
-        const SizedBox(height: 6),
-        const Text('Vnesite črtno kodo in prešteto količino.'),
-        const SizedBox(height: 24),
+        const SizedBox(height: 18),
+        if (products == null) ...[
+          const Row(
+            children: [
+              Expanded(child: Divider()),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14),
+                child: Text('ali vnesite EAN ročno'),
+              ),
+              Expanded(child: Divider()),
+            ],
+          ),
+          const SizedBox(height: 18),
+        ],
         TextField(
           key: const Key('ean'),
           controller: ean,
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(
             labelText: 'EAN koda',
-            prefixIcon: Icon(Icons.qr_code),
+            prefixIcon: Icon(Icons.barcode_reader),
           ),
           onChanged: (_) {
             if (products != null) {
@@ -430,14 +462,7 @@ class _InventoryPageState extends State<InventoryPage> {
           },
         ),
         const SizedBox(height: 12),
-        OutlinedButton.icon(
-          key: const Key('scan'),
-          onPressed: loading ? null : scan,
-          icon: const Icon(Icons.camera_alt_outlined),
-          label: const Text('Skeniraj kodo'),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
+        FilledButton.icon(
           key: const Key('find'),
           onPressed: loading ? null : find,
           icon: const Icon(Icons.search),
@@ -450,14 +475,6 @@ class _InventoryPageState extends State<InventoryPage> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
-          if (selected != null)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.check_circle),
-                title: Text(selected!['name'].toString()),
-                subtitle: Text('P-koda: ${selected!['id']}'),
-              ),
-            ),
           TextField(
             key: const Key('productSearch'),
             controller: search,
@@ -467,6 +484,13 @@ class _InventoryPageState extends State<InventoryPage> {
               prefixIcon: Icon(Icons.search),
             ),
           ),
+          if (selected != null &&
+              !filtered.any((item) => item['id'] == selected?['id']))
+            ListTile(
+              leading: const Icon(Icons.check_circle, color: bright),
+              title: Text(selected!['name'].toString()),
+              subtitle: Text(selected!['id'].toString()),
+            ),
           if (filtered.isEmpty)
             const Padding(
               padding: EdgeInsets.all(12),
@@ -474,6 +498,8 @@ class _InventoryPageState extends State<InventoryPage> {
             ),
           ...filtered.map(
             (item) => ListTile(
+              selected: selected?['id'] == item['id'],
+              selectedColor: bright,
               key: Key('productSelect_${item['id']}'),
               title: Text(item['name'].toString()),
               subtitle: Text('P-koda: ${item['id']}'),
@@ -642,15 +668,15 @@ class _ReviewPageState extends State<ReviewPage> {
   Widget build(BuildContext context) {
     final lines = widget.data['lines'] as List<dynamic>;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pregled popisa')),
+      appBar: AppBar(title: const Wordmark()),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Text(
-              'Preverite vse vrstice',
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
+            const Text(
+              'PREGLED POPISA',
+              semanticsLabel: 'Pregled popisa',
+              style: heading,
             ),
             const SizedBox(height: 8),
             const Text(
@@ -748,12 +774,8 @@ class _StockPageState extends State<StockPage> {
     children: [
       Row(
         children: [
-          Expanded(
-            child: Text(
-              'Zaloga',
-              style: Theme.of(context).textTheme.headlineMedium
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
+          const Expanded(
+            child: Text('ZALOGA', semanticsLabel: 'Zaloga', style: heading),
           ),
           IconButton(
             key: const Key('stockRefresh'),
@@ -786,7 +808,11 @@ class _StockPageState extends State<StockPage> {
               ),
               trailing: Text(
                 '${line['pieces']} kos',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: bright,
+                  fontSize: 20,
+                ),
               ),
             ),
           ),
