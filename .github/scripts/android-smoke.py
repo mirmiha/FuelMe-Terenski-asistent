@@ -91,11 +91,17 @@ def main():
     matches = [p.removeprefix('package:').strip() for p in packages if 'fuelme' in p.lower()]
     if len(matches) != 1:
         raise AssertionError(f'Expected one FuelMe package, found {matches}')
+    # Simulate a user who denied camera access on this disposable emulator.
+    adb('shell', 'pm', 'set-permission-flags', matches[0], 'android.permission.CAMERA', 'user-fixed')
     adb('shell', 'am', 'start', '-W', '-n', matches[0] + '/.MainActivity')
     time.sleep(4)
     enter('Geslo', password)
     tap('Prijava')
     find('Inventura')
+    tap('Skeniraj kodo')
+    find('Dostop do kamere ni dovoljen')
+    tap('Vnesi ročno')
+    find('Poišči izdelek')
     enter('EAN koda', '0209990000001')
     tap('Poišči izdelek')
     find('Testna voda')

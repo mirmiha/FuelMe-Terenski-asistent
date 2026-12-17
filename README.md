@@ -40,6 +40,10 @@ Odpri **FuelMe**. Povezavo `adb reverse` po ponovnem priklopu obnovi. APK je raz
 
 Pregled shrani vnos v skupni odprti popis. Vrnitev ga ne izbriše. Dodatni vnosi istega izdelka z istim rokom se seštevajo. Pred knjiženjem preveri vse vrstice. Ponovitev iste potrditve zaloge ne spremeni še enkrat.
 
+### Skeniranje s kamero
+
+V novejši različici izberi **Skeniraj kodo** in dovoli dostop do kamere. Usmeri jo v EAN, preveri prebrano številko in izberi **Poišči izdelek**. Če kamera ni na voljo ali dovoljenja ne želiš odobriti, izberi **Vnesi ročno**. Za ponovljiv demo uporabi ročni vnos zgoraj. Prvi povezani APK je različica pred dodatkom kamere.
+
 ## Razvoj in preverjanje
 
 Za lokalno gradnjo potrebuješ Flutter 3.47.7 in Android SDK. Iz korena repozitorija izvedi naslednje ukaze.
@@ -58,4 +62,4 @@ APK nastane v `aplikacija/build/app/outputs/flutter-apk/app-debug.apk`. [Workflo
 
 Miha Mir je s pomočjo AI pripravil prototip Android, mobilne poti ERP, testno okolje, avtomatizacijo in ta navodila. Obstoječa spletna aplikacija in podatkovni model ostajata v mapi `erp`. [Prvotni prototip](prototip/) in [projektna dokumentacija](dokumentacija/) sta ločena od aplikacije Android.
 
-Odprte naloge vključujejo [prijavo #1](https://github.com/mirmiha/FuelMe-Terenski-asistent/issues/1), [inventuro #2](https://github.com/mirmiha/FuelMe-Terenski-asistent/issues/2), [CI #3](https://github.com/mirmiha/FuelMe-Terenski-asistent/issues/3) in [dokumentacijo #4](https://github.com/mirmiha/FuelMe-Terenski-asistent/issues/4). Kamera in preizkus na fizičnem telefonu sta še načrtovana.
+Odprte naloge vključujejo [prijavo #1](https://github.com/mirmiha/FuelMe-Terenski-asistent/issues/1), [inventuro #2](https://github.com/mirmiha/FuelMe-Terenski-asistent/issues/2), [CI #3](https://github.com/mirmiha/FuelMe-Terenski-asistent/issues/3) in [dokumentacijo #4](https://github.com/mirmiha/FuelMe-Terenski-asistent/issues/4). Preizkus branja črtne kode s fizično kamero je še načrtovan.

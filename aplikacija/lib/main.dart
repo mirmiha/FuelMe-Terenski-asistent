@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 const apiBase = String.fromEnvironment(
   'API_BASE',
@@ -276,6 +277,20 @@ class _InventoryPageState extends State<InventoryPage> {
     super.dispose();
   }
 
+  Future<void> scan() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final code = await Navigator.of(context)
+        .push<String>(MaterialPageRoute(builder: (_) => const ScannerPage()));
+    if (!mounted || code == null) return;
+    setState(() {
+      ean.text = code;
+      products = null;
+      selected = null;
+      entryToken = null;
+      error = null;
+    });
+  }
+
   Future<void> find() async {
     final code = ean.text.trim();
     if (!RegExp(r'^(?:[0-9]{8}|[0-9]{12,14})$').hasMatch(code)) {
@@ -416,6 +431,13 @@ class _InventoryPageState extends State<InventoryPage> {
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
+          key: const Key('scan'),
+          onPressed: loading ? null : scan,
+          icon: const Icon(Icons.camera_alt_outlined),
+          label: const Text('Skeniraj kodo'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
           key: const Key('find'),
           onPressed: loading ? null : find,
           icon: const Icon(Icons.search),
@@ -504,6 +526,83 @@ class _InventoryPageState extends State<InventoryPage> {
       ],
     );
   }
+}
+
+/// A separate route ensures the camera is released when returning to entry.
+class ScannerPage extends StatefulWidget {
+  final Widget Function(void Function(String))? scannerBuilder;
+  const ScannerPage({super.key, this.scannerBuilder});
+  @override
+  State<ScannerPage> createState() => _ScannerPageState();
+}
+
+class _ScannerPageState extends State<ScannerPage> {
+  bool completed = false;
+
+  void accept(String code) {
+    if (completed || !RegExp(r'^(?:[0-9]{8}|[0-9]{12,14})$').hasMatch(code)) {
+      return;
+    }
+    completed = true;
+    Navigator.of(context).pop(code);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Skeniranje kode')),
+    body: SafeArea(
+      child: Column(
+        children: [
+          Expanded(
+            child:
+                widget.scannerBuilder?.call(accept) ??
+                MobileScanner(
+                  onDetect: (capture) {
+                    for (final barcode in capture.barcodes) {
+                      if (barcode.format == BarcodeFormat.ean8 ||
+                          barcode.format == BarcodeFormat.ean13 ||
+                          barcode.format == BarcodeFormat.upcA ||
+                          barcode.format == BarcodeFormat.itf14) {
+                        final code = barcode.rawValue;
+                        if (code != null &&
+                            RegExp(r'^(?:[0-9]{8}|[0-9]{12,14})$')
+                                .hasMatch(code)) {
+                          accept(code);
+                          break;
+                        }
+                      }
+                    }
+                  },
+                  errorBuilder: (context, error) => Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        error.errorCode ==
+                                MobileScannerErrorCode.permissionDenied
+                            ? 'Dostop do kamere ni dovoljen. Dovoljenje lahko spremenite v nastavitvah naprave ali kodo vnesete ročno.'
+                            : 'Kamera ni na voljo. Kodo lahko vnesete ročno.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 16, 24, 8),
+            child: Text('Usmerite kamero v črtno kodo.'),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: TextButton(
+              key: const Key('manualEntry'),
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Vnesi ročno'),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class ReviewPage extends StatefulWidget {
