@@ -22,7 +22,7 @@ if ! curl --silent --output /dev/null --max-time 2 http://127.0.0.1:3000/erp-pic
 fi
 adb shell settings put secure show_ime_with_hard_keyboard 0
 adb shell wm size 1080x2340
-adb shell wm density 360
+adb shell wm density 300
 adb reverse tcp:3000 tcp:3000
 adb install -r apk/app-debug.apk
 python3 .github/scripts/android-smoke.py "$FUELME_QA_PASSWORD_FILE"

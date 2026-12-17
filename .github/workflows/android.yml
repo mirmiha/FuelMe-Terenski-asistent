@@ -72,4 +72,5 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          enable-hw-keyboard: true
           script: bash .github/scripts/android-smoke.sh

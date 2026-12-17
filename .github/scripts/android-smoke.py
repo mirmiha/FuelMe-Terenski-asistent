@@ -34,6 +34,15 @@ def find(label, timeout=50):
             time.sleep(1)
             continue
         nodes = list(root.iter('node'))
+        # Android can omit Flutter InputDecoration hints in UIAutomator XML.
+        # The login and lookup screens each have one field. With the product
+        # selected, expiry and pieces are the last two fields in reading order.
+        position = {'Geslo': 0, 'EAN koda': 0, 'Rok uporabe': -2, 'Prešteta količina': -1}
+        if label in position:
+            fields = [n for n in nodes if n.get('class') == 'android.widget.EditText']
+            if fields and (position[label] == 0 or len(fields) >= 2):
+                print('Input', label, flush=True)
+                return fields[position[label]]
         for node in nodes:
             if any(label in node.get(attr, '') for attr in ('text', 'content-desc')):
                 print('Found', label, flush=True)
@@ -104,12 +113,13 @@ def main():
     find('Prešteto: 7')
     find('Razlika: 2')
     tap('Potrdi popis')
-    find('EAN koda')
+    find('Poišči izdelek')
     token = request('login', {'password': password})['token']
     lines = request('stock', token=token)['lines']
     matching = [line for line in lines if line['productId'] == 'P001' and line['expiry'] == '2031-05-01']
     if len(matching) != 1 or matching[0]['pieces'] != 7:
         raise AssertionError(f'Unexpected confirmed stock: {matching}')
+    time.sleep(2)
     tap('Zaloga')
     find('Testna voda')
     find('7 kos')
