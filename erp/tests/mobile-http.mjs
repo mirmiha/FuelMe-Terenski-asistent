@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+
+const origin = process.env.ORIGIN;
+const passwordFile = process.env.FUELME_QA_PASSWORD_FILE;
+assert(origin && passwordFile, 'ORIGIN and FUELME_QA_PASSWORD_FILE are required');
+assert.equal(origin, 'http://127.0.0.1:3000', 'Use the disposable local demo only');
+const base = `${origin.replace(/\/$/, '')}/erp-picklist-test/api/mobile`;
+const password = (await readFile(passwordFile, 'utf8')).trim();
+async function call(path, {method='GET', token, data}={}) {
+  const response = await fetch(`${base}/${path}`, {method,headers:{...(token?{authorization:`Bearer ${token}`} : {}),...(data?{'content-type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});
+  const value = await response.json();
+  return {status:response.status,value};
+}
+const ok = result => { assert.equal(result.status, 200, JSON.stringify(result.value)); return result.value; };
+const rejected = result => { assert(result.status >= 400, JSON.stringify(result)); assert.equal(typeof result.value.message,'string'); };
+rejected(await call('stock'));
+rejected(await call('login',{method:'POST',data:{password:'invalid'}}));
+const {token} = ok(await call('login',{method:'POST',data:{password}}));
+assert.equal(typeof token,'string');
+const catalog = ok(await call('products?ean=0209990000001',{token}));
+assert.equal(catalog.suggestedId,'P001');
+assert(catalog.products.some(p=>p.id==='P001' && typeof p.name==='string'));
+const initial = ok(await call('stock',{token}));
+assert.equal(initial.lines.find(x=>x.productId==='P001' && x.expiry==='2031-05-01')?.pieces,5);
+const first = {product:'P001',ean:'0209990000001',expiry:'2031-05-01',pieces:7,token:randomBytes(16).toString('hex')};
+const preview = ok(await call('preview',{method:'POST',token,data:first}));
+assert(Number.isSafeInteger(preview.id));
+assert.match(preview.stamp,/^[a-f0-9]{64}$/);
+assert(preview.lines.some(x=>x.productId==='P001' && x.expiry===first.expiry && x.before===5 && x.counted===7 && x.delta===2));
+assert.deepEqual(ok(await call('preview',{method:'POST',token,data:first})),preview);
+assert.deepEqual(ok(await call("stock",{token})),initial);
+rejected(await call('preview',{method:'POST',token,data:{...first,pieces:8}}));
+const second = {...first,pieces:2,token:randomBytes(16).toString('hex')};
+const updated = ok(await call('preview',{method:'POST',token,data:second}));
+assert.equal(updated.id,preview.id);
+assert(updated.lines.some(x=>x.productId==='P001' && x.counted===9 && x.delta===4));
+rejected(await call('confirm',{method:'POST',token,data:{id:preview.id,stamp:preview.stamp}}));
+assert.deepEqual(ok(await call('confirm',{method:'POST',token,data:{id:updated.id,stamp:updated.stamp}})),{ok:true});
+assert.deepEqual(ok(await call('confirm',{method:'POST',token,data:{id:updated.id,stamp:updated.stamp}})),{ok:true});
+assert.equal(ok(await call('stock',{token})).lines.find(x=>x.productId==='P001' && x.expiry===first.expiry)?.pieces,9);
+rejected(await call('preview',{method:'POST',token,data:first}));
+console.log('Mobile HTTP contract passed.');

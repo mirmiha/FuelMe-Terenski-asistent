@@ -4,9 +4,10 @@ import { redirect } from '@sveltejs/kit';
 import { cookieName, validSession } from '$lib/server/auth';
 
 export const handle: Handle = async ({ event, resolve }) => {
+  const mobile = event.route.id?.startsWith('/api/mobile/');
   const signedIn = validSession(event.cookies.get(cookieName));
   const login = event.route.id === '/prijava';
-  if (event.route.id && !login && !signedIn) redirect(303, `${base}/prijava`);
+  if (event.route.id && !mobile && !login && !signedIn) redirect(303, `${base}/prijava`);
   if (login && signedIn && event.request.method === 'GET') redirect(303, base + '/');
   const response = await resolve(event);
   if (event.route.id) {
