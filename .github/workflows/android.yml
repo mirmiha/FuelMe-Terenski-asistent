@@ -1,0 +1,75 @@
+name: Android prototype
+
+on:
+  push:
+    paths: ["aplikacija/**", "erp/**", ".github/workflows/android.yml", ".github/scripts/**"]
+    branches: [main, feat/android-prototip]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          cache: true
+      - run: flutter pub get
+        working-directory: aplikacija
+      - run: flutter analyze
+        working-directory: aplikacija
+      - run: flutter test
+        working-directory: aplikacija
+      - run: flutter build apk --debug
+        working-directory: aplikacija
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fuelme-debug-apk
+          path: aplikacija/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+  emulator:
+    needs: flutter
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: erp/package-lock.json
+      - run: npm ci
+        working-directory: erp
+      - run: npm run build
+        working-directory: erp
+      - uses: actions/download-artifact@v4
+        with:
+          name: fuelme-debug-apk
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and exercise the APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash .github/scripts/android-smoke.sh
