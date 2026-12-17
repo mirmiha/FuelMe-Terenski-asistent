@@ -14,20 +14,35 @@ def adb(*args):
 
 
 def hierarchy():
-    adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml')
-    xml = adb('shell', 'cat', '/sdcard/window.xml')
+    path = '/data/local/tmp/fuelme.xml'
+    # Flutter's semantics tree may still be attaching during the first frame.
+    result = adb('shell', 'uiautomator', 'dump', path)
+    if 'dumped to' not in result.lower():
+        raise ValueError(result.strip())
+    xml = adb('shell', 'cat', path)
     return ET.fromstring(xml[xml.index('<?xml'):])
 
 
-def find(label, timeout=30):
+def find(label, timeout=50):
     deadline = time.monotonic() + timeout
+    detail = ''
     while time.monotonic() < deadline:
-        root = hierarchy()
-        for node in root.iter('node'):
+        try:
+            root = hierarchy()
+        except (ValueError, ET.ParseError, subprocess.CalledProcessError) as error:
+            detail = str(error)
+            time.sleep(1)
+            continue
+        nodes = list(root.iter('node'))
+        for node in nodes:
             if any(label in node.get(attr, '') for attr in ('text', 'content-desc')):
+                print('Found', label, flush=True)
                 return node
+        # Never log typed input or passwords.
+        detail = [n.get('content-desc') for n in nodes
+                  if n.get('content-desc') and n.get('class') != 'android.widget.EditText']
         time.sleep(0.5)
-    raise AssertionError(f'Could not find {label!r}')
+    raise AssertionError(f'Could not find {label!r}, last screen: {detail}')
 
 
 def tap(label):
@@ -38,7 +53,9 @@ def tap(label):
 
 def enter(label, value):
     tap(label)
+    time.sleep(0.5)
     adb('shell', 'input', 'text', value)
+    time.sleep(0.4)
     # BACK only dismisses an actually visible IME; otherwise it could leave the app.
     ime = adb('shell', 'dumpsys', 'input_method')
     if re.search(r'mInputShown=true|isInputViewShown=true', ime):
@@ -65,7 +82,8 @@ def main():
     matches = [p.removeprefix('package:').strip() for p in packages if 'fuelme' in p.lower()]
     if len(matches) != 1:
         raise AssertionError(f'Expected one FuelMe package, found {matches}')
-    adb('shell', 'monkey', '-p', matches[0], '-c', 'android.intent.category.LAUNCHER', '1')
+    adb('shell', 'am', 'start', '-W', '-n', matches[0] + '/.MainActivity')
+    time.sleep(4)
     enter('Geslo', password)
     tap('Prijava')
     find('Inventura')
