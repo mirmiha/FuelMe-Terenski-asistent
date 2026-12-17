@@ -113,14 +113,12 @@ def main():
     find('Prešteto: 7')
     find('Razlika: 2')
     tap('Potrdi popis')
-    find('Poišči izdelek')
+    find('Trenutno stanje po izdelkih')
     token = request('login', {'password': password})['token']
     lines = request('stock', token=token)['lines']
     matching = [line for line in lines if line['productId'] == 'P001' and line['expiry'] == '2031-05-01']
     if len(matching) != 1 or matching[0]['pieces'] != 7:
         raise AssertionError(f'Unexpected confirmed stock: {matching}')
-    time.sleep(2)
-    tap('Zaloga')
     find('Testna voda')
     find('7 kos')
     print('Manual EAN preview and confirmation succeeded; stock is 7.')

@@ -43,7 +43,18 @@ class FakeApi extends Api {
       };
     }
     if (path == 'confirm') return {'ok': true};
-    if (path == 'stock') return {'lines': []};
+    if (path == 'stock') {
+      return {
+        'lines': [
+          {
+            'productId': 'P001',
+            'productName': 'Testna voda',
+            'expiry': '2031-05-01',
+            'pieces': calls.any((c) => c.$2 == 'confirm') ? 7 : 5,
+          },
+        ],
+      };
+    }
     throw StateError('Unexpected request: $method $path');
   }
 }
@@ -102,6 +113,8 @@ void main() {
     expect(find.text('Testna voda'), findsWidgets);
     await tester.tap(find.byKey(const Key('confirm')));
     await tester.pumpAndSettle();
+    expect(find.text('7 kos'), findsOneWidget);
+    expect(find.text('5 kos'), findsNothing);
     expect(api.calls.singleWhere((call) => call.$2 == 'confirm').$3, {
       'id': 42,
       'stamp': 'test-stamp',

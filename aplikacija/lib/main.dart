@@ -214,7 +214,13 @@ class _ShellState extends State<Shell> {
         children: [
           InventoryPage(
             api: widget.api,
-            onConfirmed: () => setState(() => stockVersion++),
+            onConfirmed: () {
+              FocusManager.instance.primaryFocus?.unfocus();
+              setState(() {
+                stockVersion++;
+                tab = 1;
+              });
+            },
           ),
           StockPage(key: ValueKey(stockVersion), api: widget.api),
         ],
