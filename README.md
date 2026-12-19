@@ -26,10 +26,3 @@ Orodje za zalogo, skladiščno inventuro in polnjenje prodajnih avtomatov FuelMe
 ```
 
 Android veja dodatno vsebuje `aplikacija/` (Flutter), mobilne poti v `erp/src/routes/api/mobile/` in `.github/workflows/android.yml` (preverjanje in gradnja APK-ja). V njej je tudi [posodobljena šolska dokumentacija](https://github.com/mirmiha/FuelMe-Terenski-asistent/tree/feat/android-prototip/dokumentacija).
-
-## Zagon in demonstracija
-
-- **Spletni ERP:** [navodila za razvoj, inventuro in testno namestitev](erp/README.md).
-- **Android:** [navodila za namestitev APK-ja in demonstracijo](https://github.com/mirmiha/FuelMe-Terenski-asistent/blob/feat/android-prototip/README.md) · [PR #6](https://github.com/mirmiha/FuelMe-Terenski-asistent/pull/6) · [uspešen emulator test in APK](https://github.com/mirmiha/FuelMe-Terenski-asistent/actions/runs/50156787781).
-
-Mobilni API ni objavljen na gostovanju. APK za prijavo potrebuje lokalni demo ERP. Branje EAN s fizično kamero še ni bilo preverjeno.
