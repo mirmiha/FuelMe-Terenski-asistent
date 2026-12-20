@@ -116,15 +116,18 @@ async function flow() {
   }
   const both=fn=>Promise.all([fn(),fn()]);
   const item={naziv:'QA polnjenje',dobavitelj:'QA novi',kategorija:'Test',nabavna:'1,147',prodajna:'2',vegan:'DA'};
+  const maxCode=Number(sql('SELECT MAX(CAST(SUBSTRING(id,2) AS UNSIGNED)) FROM izdelki'));
+  const expectedCodes=[1,2].map(offset=>'P'+String(maxCode+offset).padStart(3,'0'));
+  const [sku]=expectedCodes;
   const created=await both(()=>action('/?/save',item,200));
-  assert.deepEqual(created.map(r=>r.saved).sort(),['P004','P005']);
-  await action('/?/save',{...item,id:'P004',naziv:'QA roki'},200);
+  assert.deepEqual(created.map(r=>r.saved).sort(),expectedCodes.sort());
+  await action('/?/save',{...item,id:sku,naziv:'QA roki'},200);
   console.log('Concurrent codes and edit OK');
-  sql("INSERT INTO spirale(id,avtomat_id,oznaka,izdelek_id) VALUES (2,1,'02','P004'); INSERT INTO pick_spirale VALUES (2,10);"+
+  sql(`INSERT INTO spirale(id,avtomat_id,oznaka,izdelek_id) VALUES (2,1,'02','${sku}'); INSERT INTO pick_spirale VALUES (2,10);`+
     "INSERT INTO mesta_zaloge(oznaka,spirala_id) VALUES ('QA/02',2);"+
-    "INSERT INTO serije_zaloge(id,izdelek_id,rok_trajanja,natancnost_roka) VALUES (601,'P004','2020-01-01','DAN'),(602,'P004','2035-01-02','DAN'),(603,'P004','2035-01-03','DAN'),(604,'P004','2035-01-04','DAN');"+
+    `INSERT INTO serije_zaloge(id,izdelek_id,rok_trajanja,natancnost_roka) VALUES (601,'${sku}','2020-01-01','DAN'),(602,'${sku}','2035-01-02','DAN'),(603,'${sku}','2035-01-03','DAN'),(604,'${sku}','2035-01-04','DAN');`+
     "INSERT INTO premiki_zaloge(idempotencijski_kljuc,tip,serija_id,kosov,do_mesta_id) VALUES ('t1','ZACETNO',601,1,1),('t2','ZACETNO',602,10,1),('t3','ZACETNO',603,8,1),('t4','ZACETNO',604,2,1);");
-  assert.ok((await get('/?q=P004')).includes('Dodatni roki za P004'));
+  assert.ok((await get('/?q='+sku)).includes('Dodatni roki za '+sku));
   const document=await action('/polnjenje?/create',{machine:1,key:crypto.randomUUID(),day:'2030-01-01',name:'QA'});
   const doc=new URL(document.location,origin).searchParams.get('picklista');
   const view=()=>get('/polnjenje?avtomat=1&picklista='+doc);
@@ -134,7 +137,7 @@ async function flow() {
   const snapshot=()=>sql('SELECT * FROM premiki_zaloge ORDER BY id; SELECT * FROM stanje_zaklep ORDER BY 1,2; SELECT * FROM postavke_polnitve; SELECT * FROM pick_postavke; SELECT * FROM pick_dokumenti');
   const initial=stock();
   assert.equal(initial,21);
-  await pick('scan',{stamp:(await stamps())[0],code:'P004'},200);
+  await pick('scan',{stamp:(await stamps())[0],code:sku},200);
   const line=sql('SELECT id FROM postavke_polnitve WHERE polnitev_id='+Number(doc));
   await pick('adjust',{line,expected:1,planned:10});
   assert.equal(stock(),initial);
@@ -163,7 +166,7 @@ async function flow() {
   assert.equal(sql('SELECT nalozeno,vrnjeno,status FROM postavke_polnitve p JOIN pick_postavke k ON k.postavka_id=p.id JOIN pick_dokumenti d ON d.polnitev_id=p.polnitev_id WHERE p.id='+Number(line)),'8\t2\tZAKLJUCENO');
   const history=await get('/roki');
   for(const key of ['QA roki','Serija 603','03.01.2035','naloženo 8 kos','neprodanih kosov ni potrjeno']) assert.ok(history.includes(key),key);
-  assert.ok(!(await get('/?q=P004')).includes('Serija 603'));
+  assert.ok(!(await get('/?q='+sku)).includes('Serija 603'));
   for(const statement of ['UPDATE premiki_zaloge SET kosov=1 WHERE id=1','DELETE FROM premiki_zaloge WHERE id=1',
     "INSERT INTO premiki_zaloge(idempotencijski_kljuc,tip,serija_id,kosov,od_mesta_id,opomba) VALUES ('tooMuch','ODPIS',602,999,1,'QA')"]){
     assert.throws(()=>sql(statement),/45000/);

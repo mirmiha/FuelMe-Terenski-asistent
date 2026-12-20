@@ -39,6 +39,10 @@ export async function saveProduct(tx: Prisma.TransactionClient, form: FormData) 
   };
   if (id) return tx.izdelek.update({where:{id, aktiven:true}, data:values, select:{id:true}});
 
+  return createCatalogProduct(tx, values);
+}
+
+export async function createCatalogProduct(tx: Prisma.TransactionClient, values: Omit<Prisma.IzdelekCreateInput, 'id'>) {
   // Serialize allocation including inactive products. The primary key also guards external imports.
   const [lock] = await tx.$queryRaw<{id:number}[]>`SELECT id FROM pick_zaklep WHERE id=1 FOR UPDATE`;
   if (!lock) throw new CatalogError('Zaklep za dodelitev šifre ni na voljo.');

@@ -1,6 +1,7 @@
 import type { Prisma } from '../../../generated/prisma/client';
 import { createTestDatabase } from './database';
-import { inventoryMax } from '$lib/inventory-code';
+import { inventoryMax, type NewInventoryProduct } from '$lib/inventory-code';
+import { createCatalogProduct } from './catalog';
 
 type DB = ReturnType<typeof createTestDatabase>;
 let db: DB | undefined;
@@ -65,25 +66,50 @@ export async function activeProduct(tx: Prisma.TransactionClient, id: string) {
 }
 
 export async function recordCount(tx: Prisma.TransactionClient, id: number, entry: {
-  token:string; product:string; ean:string|null; expiry:string; pieces:number;
+  token:string; product:string|NewInventoryProduct; ean:string|null; expiry:string; pieces:number;
 }) {
-  const product = await activeProduct(tx,entry.product);
   const [existing] = await tx.$queryRaw<{product:string; ean:string|null; expiry:string; pieces:number|bigint; removed:Date|null}[]>`
     SELECT izdelek_id AS product,ean,DATE_FORMAT(rok_trajanja,'%Y-%m-%d') AS expiry,kosov AS pieces,odstranjen_ob AS removed
     FROM fuelme_vnosi_popisa_serij WHERE inventura_id=${id} AND kljuc_vnosa=${entry.token}
   `;
   if (existing) {
-    if (existing.removed || existing.product!==entry.product || existing.ean!==entry.ean || existing.expiry!==entry.expiry || Number(existing.pieces)!==entry.pieces) {
-      throw new InventoryError(409,'Ta obrazec je bil že shranjen. Za nov vnos znova skeniraj.');
+    const conflict = () => new InventoryError(409,'Ta obrazec je bil že shranjen. Odpri nov vnos.');
+    if (existing.removed || existing.ean!==entry.ean || existing.expiry!==entry.expiry || Number(existing.pieces)!==entry.pieces) {
+      throw conflict();
     }
-    return { productName:product.naziv,pieces:entry.pieces,repeat:true };
+    if (typeof entry.product === 'string') {
+      if (existing.product !== entry.product) throw conflict();
+      const product = await activeProduct(tx, entry.product);
+      return { productId:product.id,productName:product.naziv,pieces:entry.pieces,repeat:true };
+    }
+    const { name, category, supplier } = entry.product;
+    const product = await tx.izdelek.findFirst({
+      where: { id: existing.product, naziv: name, kategorija: category, dobavitelj_rel: { naziv: supplier } },
+      select: { naziv: true }
+    });
+    if (!product) throw conflict();
+    return { productId:existing.product,productName:product.naziv,pieces:entry.pieces,repeat:true };
   }
   if (!Number.isInteger(entry.pieces) || entry.pieces<1 || entry.pieces>inventoryMax) {
     throw new InventoryError(400,'Vnesi veljavno pozitivno število kosov.');
+  }
+  let product: { id: string; naziv: string };
+  if (typeof entry.product === 'string') {
+    product = await activeProduct(tx, entry.product);
+  } else {
+    if (entry.ean && await tx.crtnaKoda.findUnique({ where: { koda: entry.ean }, select: { koda: true } })) {
+      throw new InventoryError(409, 'Ta EAN je že v katalogu. Skeniraj kodo in izberi obstoječi izdelek.');
+    }
+    const { name, category, supplier } = entry.product;
+    const created = await createCatalogProduct(tx, {
+      naziv: name, kategorija: category,
+      dobavitelj_rel: { connectOrCreate: { where: { naziv: supplier }, create: { naziv: supplier } } }
+    });
+    product = { id: created.id, naziv: name };
   }
   await tx.$executeRaw`
     INSERT INTO fuelme_vnosi_popisa_serij (inventura_id,kljuc_vnosa,izdelek_id,ean,rok_trajanja,kosov)
     VALUES (${id},${entry.token},${product.id},${entry.ean},${entry.expiry},${entry.pieces})
   `;
-  return { productName:product.naziv,pieces:entry.pieces,repeat:false };
+  return { productId:product.id,productName:product.naziv,pieces:entry.pieces,repeat:false };
 }

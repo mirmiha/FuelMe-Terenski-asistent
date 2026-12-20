@@ -14,6 +14,7 @@
   let countDialog = $state<HTMLDialogElement>();
   let recordNotice = $state<HTMLParagraphElement>();
   let productSearch = $state<HTMLInputElement>();
+  let newProductName = $state<HTMLInputElement>();
   let expiryField = $state<HTMLInputElement>();
   let quantityField = $state<HTMLInputElement>();
   let suggestionButton = $state<HTMLButtonElement>();
@@ -48,6 +49,7 @@
     } else if (draft) {
       if (countDialog && !countDialog.open) countDialog.showModal();
       if (recordNotice) recordNotice.focus();
+      else if (draft.newProduct) newProductName?.focus();
       else if (qrProduct || productId) expiryField?.focus();
       else if (suggestionButton) suggestionButton.focus();
       else productSearch?.focus();
@@ -85,7 +87,7 @@
   const enhanced: SubmitFunction = ({cancel,action,formData}) => {
     if (busy) { cancel(); return; }
     const type=[...action.searchParams.keys()].find(key=>key.startsWith('/'));
-    if(type==='/record' && !formData.get('product')) {
+    if(type==='/record' && formData.get('mode')!=='new' && !formData.get('product')) {
       cancel(); productError='Izberi izdelek s seznama zadetkov.'; productSearch?.focus(); return;
     }
     if (type==='/record' && draft?.suggestion) scanned=draft;
@@ -161,20 +163,43 @@
                 <input id="inventory-scan" name="code" bind:this={scanField} use:autoScan maxlength="128" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Čakam na sken…" aria-describedby="scan-help" readonly={busy || !!draft}>
               </div>
               <button disabled={busy || !!draft}>{busy && !draft ? 'Odpiram…' : 'Odpri vnos'}</button>
+              <button class="secondary" name="mode" value="new" formnovalidate disabled={busy || !!draft}>Dodaj nov izdelek</button>
             </form>
             <p class="help" id="scan-help">Sken samodejno odpre vnos. Ročno vpisano kodo potrdi z Enter.</p>
           {/if}
           {#if draft}
             {#snippet countForm(sessionId: number)}
               <form method="POST" action={actionFor('record')} class="count-box" use:enhance={enhanced}>
-                <div class="top"><h3 id="inventory-count-title">Vnos izdelka</h3><span class="scanned-code">{qrProduct ? 'P-šifra' : 'EAN'} <strong>{draft.code}</strong></span></div>
+                <div class="top">
+                  <h3 id="inventory-count-title">{draft.newProduct ? 'Nov izdelek' : 'Vnos izdelka'}</h3>
+                  {#if !draft.newProduct}<span class="scanned-code">{qrProduct ? 'P-šifra' : 'EAN'} <strong>{draft.code}</strong></span>{/if}
+                </div>
                 {#if message}
                   <p class="notice" role="alert" tabindex="-1" bind:this={recordNotice}>{message}</p>
                 {/if}
                 <input type="hidden" name="id" value={sessionId}>
                 <input type="hidden" name="token" value={draft.token}>
-                <input type="hidden" name="code" value={draft.code}>
-                {#if hydrated && suggestion}
+                {#if draft.newProduct}
+                  <input type="hidden" name="mode" value="new">
+                  <p class="help">P koda se dodeli samodejno ob shranjevanju.</p>
+                  <div class="record-grid new-product-grid">
+                    <div class="field"><label for="new-name">Naziv izdelka</label>
+                      <input id="new-name" name="name" bind:this={newProductName} required maxlength="200" value={draft.newProduct.name}>
+                    </div>
+                    <div class="field"><label for="new-category">Kategorija</label>
+                      <input id="new-category" name="category" required maxlength="80" value={draft.newProduct.category}>
+                    </div>
+                    <div class="field"><label for="new-supplier">Dobavitelj</label>
+                      <input id="new-supplier" name="supplier" required maxlength="160" value={draft.newProduct.supplier}>
+                    </div>
+                    <div class="field"><label for="new-ean">EAN (neobvezno)</label>
+                      <input id="new-ean" name="code" inputmode="numeric" autocomplete="off" maxlength="128" value={draft.code}>
+                    </div>
+                  </div>
+                {:else}
+                  <input type="hidden" name="code" value={draft.code}>
+                {/if}
+                {#if !draft.newProduct && hydrated && suggestion}
                   {@const hint = suggestion}
                   {#if !productId}
                     <button class="secondary suggestion" type="button" bind:this={suggestionButton} disabled={busy}
@@ -185,14 +210,14 @@
                     <p class="notice" role="alert">Ta EAN je v katalogu povezan z izdelkom {hint.product} · {hint.name}. Preveri izbiro.</p>
                   {/if}
                 {/if}
-                <div class="record-grid">
+                <div class="record-grid" class:new-product-grid={draft.newProduct}>
                   {#if qrProduct}
                     <div class="field"><label for="fixed-product">Izdelek</label><input id="fixed-product" readonly value={qrProduct.id+' · '+qrProduct.naziv}>
                       <input type="hidden" name="product" value={qrProduct.id}></div>
-                  {:else if hydrated}
+                  {:else if !draft.newProduct && hydrated}
                     <InventoryProductPicker products={data.products} bind:value={productId} bind:input={productSearch}
                       onPick={picked} error={productError} />
-                  {:else}
+                  {:else if !draft.newProduct}
                     <div class="field">
                       <label for="count-product">Izdelek iz kataloga</label>
                       <select id="count-product" name="product" required>
@@ -216,7 +241,10 @@
                   </div>
                 </div>
                 <div class="inline count-buttons">
-                  <button disabled={busy}>{busy ? 'Shranjujem…' : 'Shrani in skeniraj naprej'}</button>
+                  <button disabled={busy}>{busy ? 'Shranjujem…' : draft.newProduct ? 'Shrani izdelek in popis' : 'Shrani in skeniraj naprej'}</button>
+                  {#if !draft.newProduct && !qrProduct && !suggestion}
+                    <button class="secondary" name="mode" value="new" formaction={actionFor('scan')} formnovalidate disabled={busy}>Dodaj nov izdelek</button>
+                  {/if}
                   {#if hydrated}
                     <button class="secondary" type="button" disabled={busy} onclick={cancelEntry}>Prekliči vnos</button>
                   {:else}
@@ -276,7 +304,7 @@
             <a class="button secondary" href={reviewUrl}>Preglej in potrdi</a>
           {/if}
         </div>
-        {#if !data.lines.length}<p>{data.current.closed ? 'Ni postavk.' : 'Skeniraj prvi izdelek.'}</p>{/if}
+        {#if !data.lines.length}<p>{data.current.closed ? 'Ni postavk.' : 'Skeniraj ali dodaj prvi izdelek.'}</p>{/if}
         <ul class="lines">
           {#each data.lines as line (line.id)}
             <li><div class="item"><strong>{line.productName}</strong><span>{line.productId} · rok {dateLabel(line.expiry)}{line.ean ? ' · EAN '+line.ean : ''}</span></div>
@@ -332,6 +360,7 @@
   .count-box h3{margin:0}
   .suggestion{margin-top:.75rem;overflow-wrap:anywhere}
   .record-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(8.5rem,1fr) minmax(7rem,1fr);align-items:start;gap:.75rem;margin-top:.85rem}
+  .new-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .count-buttons{margin-top:1rem}
   .results-head p{margin:.2rem 0 0;color:#5f5349}
   .session-state{margin:.35rem 0 1rem;color:#5f5349}

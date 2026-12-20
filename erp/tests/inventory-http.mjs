@@ -228,4 +228,40 @@ assert.match(machineSection,/<time datetime="2030-05-04"[^>]*>04\.05\.2030<\/tim
 assert.match(machineSection,/Osnutek/);
 assert.equal(pickSnapshot(),afterCreate,'Branje seznama picklist ne sme spreminjati podatkov.');
 assert.equal(snapshot(),after);
+
+const blockedEntry = (await page(route+'?popis='+blocked)).match(/name="entry" value="(\d+)"/)?.[1];
+assert.ok(blockedEntry);
+await action('remove',{id:blocked,entry:blockedEntry,expected:8},200);
+const newForm=await fetch(origin+route+'?/scan&popis='+blocked,{
+  method:'POST',headers:{cookie,origin,accept:'text/html'},body:new URLSearchParams({id:blocked,mode:'new'})
+});
+assert.equal(newForm.status,200);
+const newFormPage=await newForm.text();
+assert.match(newFormPage,/Naziv izdelka/);
+assert.match(newFormPage,/EAN \(neobvezno\)/);
+assert.match(newFormPage,/Shrani izdelek in popis/);
+const newDraft = (await action('scan',{id:blocked,mode:'new'},200)).data.draft;
+assert.equal(newDraft.code,'');
+assert.ok(newDraft.newProduct);
+const newCount = {
+  id:blocked,token:newDraft.token,mode:'new',name:'QA Nov izdelek brez EAN',
+  category:'QA',supplier:'QA',expiry:'2032-05-04',quantity:6
+};
+await action('record',{...newCount,supplier:''},400);
+await action('record',{...newCount,code:'1'.repeat(129)},400);
+await action('record',{...newCount,code:'0209990000001'},409);
+assert.equal(sql("SELECT COUNT(*) FROM izdelki WHERE naziv='QA Nov izdelek brez EAN'"),'0');
+const newCounts = await Promise.all([action('record',newCount,200),action('record',newCount,200)]);
+assert.ok(newCounts.some(result=>result.data.message.includes('že shranjen')));
+const newCode = sql("SELECT id FROM izdelki WHERE naziv='QA Nov izdelek brez EAN'");
+assert.match(newCode,/^P\d{3,15}$/);
+assert.equal(sql(`SELECT COUNT(*) FROM fuelme_vnosi_popisa_serij WHERE izdelek_id='${newCode}'`),'1');
+const unknownEan = (await action('scan',{id:blocked,code:'0000000000012'},200)).data.draft;
+const withEan = (await action('scan',{id:blocked,code:unknownEan.code,mode:'new'},200)).data.draft;
+assert.equal(withEan.code,unknownEan.code);
+await action('record',{...newCount,token:withEan.token,code:withEan.code,name:'QA Nov izdelek z EAN',supplier:'QA Nov dobavitelj'},200);
+assert.equal(snapshot(),after,'Vnos novih izdelkov ne sme knjižiti zaloge ali vezati EAN-ov v katalog.');
+await action('finish',{id:blocked,stamp:await preview(blocked),confirmed:'yes'},[200,303]);
+assert.ok(totals().includes(`${newCode}\t2032-05-04\tSKLADISCE\t6`));
+assert.equal(catalog(),originalCatalog);
 console.log('HTTP/MariaDB: skeniranje, knjiženje inventure, zaloga, urejanje v Polnjenju in bralni pregled Picklist: OK');

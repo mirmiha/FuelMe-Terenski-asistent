@@ -4,6 +4,7 @@ import { base } from '$app/paths';
 import { asInventoryInt, decodeInventoryCode, inventoryExpiry, inventoryMax, productId, type CountDraft } from '$lib/inventory-code';
 import { activeProduct, counts, editInventory, inventoryDb, InventoryError, recordCount, sessions, startInventory } from '$lib/server/inventory';
 import { finishInventory, inspectWarehousePosting, type Posting } from '$lib/server/inventory-posting';
+import { CatalogError } from '$lib/server/catalog';
 import type { Actions, PageServerLoad } from './$types';
 
 const idOf = (value: unknown) => asInventoryInt(value,1,4_294_967_295);
@@ -32,6 +33,7 @@ export const load: PageServerLoad = async ({ url }) => {
 
 const report = (error: unknown, draft?: CountDraft) => {
   if (error instanceof InventoryError) return fail(error.status,{message:error.message,draft});
+  if (error instanceof CatalogError) return fail(400,{message:error.message,draft});
   console.error('[FuelMe ERP] Operacija inventure ni uspela.');
   return fail(503,{message,draft});
 };
@@ -51,14 +53,21 @@ export const actions: Actions = {
     const form = await request.formData();
     const id = idOf(form.get('id'));
     const parsed = decodeInventoryCode(form.get('code'));
-    if (!id || !parsed) return fail(400,{message:'Skeniraj EAN ali QR s P-šifro (npr. P001).'});
+    const newProduct = form.get('mode') === 'new';
+    if (!id || (!parsed && !newProduct)) return fail(400,{message:'Skeniraj EAN ali QR s P-šifro (npr. P001).'});
     try {
       const [current] = await sessions(inventoryDb(),id);
       if (!current) throw new InventoryError(404,'Inventura ne obstaja.');
       if (current.closed) throw new InventoryError(409,'Inventura je že zaključena.');
-      const product = parsed.kind==='product' ? (await activeProduct(inventoryDb(),parsed.code)).id : '';
-      const draft: CountDraft = {token:randomUUID(),code:parsed.code,product,expiry:'',quantity:''};
-      if (parsed.kind === 'barcode') {
+      const draft: CountDraft = {token:randomUUID(),code:parsed?.code ?? '',product:'',expiry:'',quantity:''};
+      if (newProduct) {
+        draft.code = parsed?.kind === 'barcode' ? parsed.code : '';
+        draft.expiry = str(form.get('expiry'), 10);
+        draft.quantity = str(form.get('quantity'), 10);
+        draft.newProduct = { name: '', category: '', supplier: '' };
+      } else if (parsed?.kind === 'product') {
+        draft.product = (await activeProduct(inventoryDb(),parsed.code)).id;
+      } else if (parsed?.kind === 'barcode') {
         const match = await inventoryDb().crtnaKoda.findUnique({
           where: { koda: parsed.code },
           select: { kosov_v_pakiranju: true, izdelek_rel: { select: { id:true, naziv:true, aktiven:true } } }
@@ -75,17 +84,39 @@ export const actions: Actions = {
   record: async ({ request }) => {
     const form = await request.formData();
     const id = idOf(form.get('id')), token = tokenOf(form.get('token'));
-    const parsed = decodeInventoryCode(form.get('code'));
-    if (!id || !token || !parsed) return fail(400,{message:'Obrazec ni več veljaven. Ponovno skeniraj.'});
-    const draft: CountDraft = {token,code:parsed.code,product:str(form.get('product'),16),expiry:str(form.get('expiry'),10),quantity:str(form.get('quantity'),10)};
-    if (!productId.test(draft.product)) return fail(400,{message:'Izberi obstoječi izdelek po nazivu.',draft});
-    if (parsed.kind==='product' && draft.product!==parsed.code) return fail(400,{message:'Pri QR vnosu mora izdelek ustrezati skenirani P-šifri.',draft:{...draft,product:parsed.code}});
+    const rawCode = form.get('code');
+    const parsed = decodeInventoryCode(rawCode);
+    const newProduct = form.get('mode') === 'new' ? {
+      name: str(form.get('name'), 200).trim(),
+      category: str(form.get('category'), 80).trim(),
+      supplier: str(form.get('supplier'), 160).trim()
+    } : undefined;
+    if (!id || !token || (!parsed && !newProduct)) return fail(400,{message:'Obrazec ni več veljaven. Odpri nov vnos.'});
+    const draft: CountDraft = {
+      token, code: parsed?.code ?? str(rawCode, 128).trim(), product: str(form.get('product'),16),
+      expiry: str(form.get('expiry'),10), quantity: str(form.get('quantity'),10), newProduct
+    };
+    if (newProduct) {
+      if (!newProduct.name || !newProduct.category || !newProduct.supplier) {
+        return fail(400,{message:'Vnesi naziv, kategorijo in dobavitelja.',draft});
+      }
+      const hasCode = typeof rawCode === 'string' ? !!rawCode.trim() : rawCode !== null;
+      if (hasCode && parsed?.kind !== 'barcode') return fail(400,{message:'Vnesi veljaven EAN ali pusti polje prazno.',draft});
+    } else {
+      if (!productId.test(draft.product)) return fail(400,{message:'Izberi obstoječi izdelek po nazivu.',draft});
+      if (parsed?.kind==='product' && draft.product!==parsed.code) {
+        return fail(400,{message:'Pri QR vnosu mora izdelek ustrezati skenirani P-šifri.',draft:{...draft,product:parsed.code}});
+      }
+    }
     const expiry = inventoryExpiry(draft.expiry), pieces=asInventoryInt(draft.quantity,1,inventoryMax);
     if (expiry===null) return fail(400,{message:'Vnesi veljaven datum roka trajanja.',draft});
     if (pieces===null) return fail(400,{message:'Vnesi pozitivno celo število kosov.',draft});
     try {
-      const saved = await editInventory(id,tx=>recordCount(tx,id,{token,product:draft.product,ean:parsed.kind==='barcode'?parsed.code:null,expiry,pieces}));
-      return {recorded:true,message:saved.repeat?`Vnos za ${saved.productName} je že shranjen.`:`${saved.productName}: shranjeno ${saved.pieces} kosov.`};
+      const saved = await editInventory(id,tx=>recordCount(tx,id,{
+        token, product: newProduct ?? draft.product, ean: parsed?.kind === 'barcode' ? parsed.code : null, expiry, pieces
+      }));
+      const label = newProduct ? `${saved.productName} (${saved.productId})` : saved.productName;
+      return {recorded:true,message:saved.repeat?`Vnos za ${label} je že shranjen.`:`${label}: shranjeno ${saved.pieces} kosov.`};
     } catch (error) { return report(error,draft); }
   },
   quantity: async ({ request }) => {
