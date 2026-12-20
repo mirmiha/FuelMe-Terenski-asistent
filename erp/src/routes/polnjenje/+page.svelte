@@ -204,10 +204,28 @@
                   {/each}
                 {/if}
                 {#if d.status==='POLNJENJE' && line.loaded===null}
+                  {@const prepared = v.staged.filter(l=>l.stage===line.stage)}
                   <form method="POST" action={action('fill',m.id,d.id)} use:enhance={submit} class="fields">
                     <input type="hidden" name="machine" value={m.id}><input type="hidden" name="doc" value={d.id}><input type="hidden" name="line" value={line.id}>
                     <label>Prešteti ostanek<input name="counted" type="number" min="0" max={line.capacity} step="1" required inputmode="numeric"></label>
-                    <label>Dejansko dodani kosi<input name="added" type="number" min="0" max={line.planned} step="1" required inputmode="numeric"></label>
+                    <input type="hidden" name="batches" value="1">
+                    {#each prepared as lot}
+                      {#if (expiryDay(lot.expiry,lot.precision) ?? '')>=data.today}
+                        {@const more = v.alternatives.find(l=>l.id===lot.id)?.qty ?? 0}
+                        <label>Naloženo · {expiryLabel(lot)} · serija {lot.id}
+                          <input name={'lot:'+lot.id} type="number" min="0" max={Math.min(line.planned,lot.qty+more)} value={lot.qty} required inputmode="numeric">
+                        </label>
+                      {/if}
+                    {/each}
+                    <details class="other">
+                      <summary>Popravi serijo iz skladišča</summary>
+                      <p>Zmanjšaj količino pripravljene serije in vpiši dejansko naložene kose. Zamenjani kosi se knjižijo nazaj v skladišče.</p>
+                      {#each v.alternatives.filter(l=>l.product===line.product && !prepared.some(p=>p.id===l.id)) as lot}
+                        <label>{expiryLabel(lot)} · serija {lot.id} · na voljo {lot.qty}
+                          <input name={'lot:'+lot.id} type="number" min="0" max={Math.min(line.planned,lot.qty)} value="0" required inputmode="numeric">
+                        </label>
+                      {:else}<p>Ni drugih veljavnih serij.</p>{/each}
+                    </details>
                     <button>Potrdi polnjenje {line.label}</button>
                   </form>
                   <p class="muted">Z vnosom 0 zaključiš postavko brez dodajanja. Preostanek ostane pripravljen do potrditve vračila.</p>
@@ -262,6 +280,8 @@
   .stage summary:focus-visible {outline-color:#ffab76}
   .stage .slots {margin:6px 0 14px}
   .allocation {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .other {flex-basis:100%}
+  .other summary {cursor:pointer;padding:10px 0;font-weight:700}
   .fields label.scan {flex:2 1 240px}
   .batch {display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
   .batch strong {min-width:4rem;font-size:1.12rem}

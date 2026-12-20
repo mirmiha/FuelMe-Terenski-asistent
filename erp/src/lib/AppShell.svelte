@@ -1,7 +1,7 @@
 <script lang="ts">
   import { base } from '$app/paths';
   import type { Snippet } from 'svelte';
-  let { active, children }: {active?:'stock'|'pick'|'fill'|'inventory'|'history';children:Snippet} = $props();
+  let { active, children }: {active?:'stock'|'expiry'|'pick'|'fill'|'inventory'|'history';children:Snippet} = $props();
 </script>
 
 <header class="fuelme-bar">
@@ -10,6 +10,7 @@
     {#if active}
       <nav aria-label="Glavna navigacija">
         <a aria-current={active==='stock'?'page':undefined} href={base+'/'}>Zaloga</a>
+        <a aria-current={active==='expiry'?'page':undefined} href={base+'/roki'}>Roki v avtomatih</a>
         <a aria-current={active==='history'?'page':undefined} href={base+'/premiki'}>Premiki</a>
         <a aria-current={active==='pick'?'page':undefined} href={base+'/pickliste'}>Pickliste</a>
         <a aria-current={active==='fill'?'page':undefined} href={base+'/polnjenje'}>Polnjenje</a>
@@ -32,7 +33,7 @@
   .sign-out {background:none;border-color:#64717e}
   form {margin-left:auto}
   .fuelme-bar :focus-visible {outline-color:#ff7a2e}
-  @media (max-width:920px) {
+  @media (max-width:1140px) {
     .bar-inner {gap:4px 8px;flex-wrap:wrap}
     nav {order:3;flex:0 0 100%;flex-wrap:wrap}
     .brand img {width:91px}

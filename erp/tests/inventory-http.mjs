@@ -13,7 +13,7 @@ assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/);
 const sql = query => execFileSync(process.env.FUELME_QA_CLIENT,[
   '--defaults-file='+process.env.FUELME_QA_INSTALLER,'--host=127.0.0.1',
   '--port='+process.env.FUELME_DB_PORT,'--database=fuelme_local_picklist_catalog','-BN','-e',query
-],{encoding:'utf8'}).trim();
+],{encoding:'utf8'}).replaceAll('\r','').trim();
 const snapshot = () => sql(`SELECT id,serija_id,kosov,od_mesta_id,do_mesta_id FROM premiki_zaloge ORDER BY id;
 SELECT koda,izdelek_id,kosov_v_pakiranju FROM crtne_kode ORDER BY koda;`);
 const totals = () => sql(`SELECT s.izdelek_id,CAST(s.rok_trajanja AS CHAR),m.oznaka,SUM(z.kosov)

@@ -23,6 +23,7 @@ model Izdelek {
   kategorija String @db.VarChar(80)
   opomba String? @db.Text
   min_zaloga Int @db.UnsignedInt @default(0)
+  vegan Boolean?
   dobavna_cena Decimal? @db.Decimal(12, 4)
   cena_v_avtomatu Decimal? @db.Decimal(12, 4)
   aktiven Boolean @default(true)

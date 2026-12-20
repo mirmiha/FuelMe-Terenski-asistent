@@ -1,3 +1,7 @@
+import { countProducts, warehouseDates, warehouseDay, windows } from '$lib/expiry';
+import { fail } from '@sveltejs/kit';
+import { CatalogError, margin, saveProduct } from '$lib/server/catalog';
+import type { Actions } from './$types';
 import { createTestDatabase } from '$lib/server/database';
 import { readStock, readLots } from '$lib/server/stock';
 import type { PageServerLoad } from './$types';
@@ -12,9 +16,9 @@ export const load: PageServerLoad = async ({ url }) => {
   const requestedMode = read('stanje',20);
   const mode = stockModes.includes(requestedMode) ? requestedMode : '';
   const requestedExpiry = read('rok', 10);
-  const expiry = ['expired', 'soon', 'unknown'].includes(requestedExpiry) ? requestedExpiry : '';
+  const expiry = windows.find(key=>key===requestedExpiry) ?? '';
   const filters = {query,category,supplier,mode,expiry};
-  const empty = {filters,categories:[] as string[],suppliers:[] as string[],total:0,stockUnavailable:false};
+  const empty = {counts:countProducts([]),filters,categories:[] as string[],suppliers:[] as string[],total:0,stockUnavailable:false};
 
   try {
     db ??= createTestDatabase();
@@ -38,7 +42,7 @@ export const load: PageServerLoad = async ({ url }) => {
       };
       const rows = await tx.izdelek.findMany({
         where,orderBy:[{id:'asc'}],
-        select:{id:true,naziv:true,kategorija:true,opomba:true,min_zaloga:true,dobavna_cena:true,cena_v_avtomatu:true,
+        select:{id:true,naziv:true,kategorija:true,opomba:true,vegan:true,dobavna_cena:true,cena_v_avtomatu:true,
           dobavitelj_rel:{select:{naziv:true}}}
       });
       let stock: Awaited<ReturnType<typeof readStock>> | null;
@@ -52,11 +56,10 @@ export const load: PageServerLoad = async ({ url }) => {
         const balance = stock?.get(row.id) ?? [];
         const warehouse = balance.find(entry=>entry.machineId===null)?.pieces ?? null;
         const machines = balance.filter(entry=>entry.machineId!==null);
-        const machineTotal = machines.length ? String(machines.reduce((qty,entry)=>qty+BigInt(entry.pieces),0n)) : null;
         return {
-          id:row.id,name:row.naziv,category:row.kategorija,supplier:row.dobavitelj_rel.naziv,note:row.opomba,min:row.min_zaloga,
+          id:row.id,name:row.naziv,category:row.kategorija,supplier:row.dobavitelj_rel.naziv,note:row.opomba,min:5, vegan:row.vegan, rvc:margin(row.dobavna_cena,row.cena_v_avtomatu),
           buy:row.dobavna_cena===null?null:Number(row.dobavna_cena),sell:row.cena_v_avtomatu===null?null:Number(row.cena_v_avtomatu),
-          warehouse,machines,machineTotal
+          warehouse,machines
         };
       }).filter(row => {
         if (!mode) return true;
@@ -69,25 +72,34 @@ export const load: PageServerLoad = async ({ url }) => {
       let lots: Awaited<ReturnType<typeof readLots>> | null = null;
       try { lots=await readLots(tx,matching.map(row=>row.id)); }
       catch { console.error('[FuelMe ERP] Branje rokov ni uspelo.'); }
-      const products = matching.map(row => {
+      const today = warehouseDay();
+      const available = matching.map(row => {
         const batches = lots?.get(row.id) ?? [];
-        const alerts = { expired: 0, soon: 0, unknown: 0 };
-        for (const lot of batches) {
-          if (lot.warehouse && lot.status !== 'later') alerts[lot.status] += Number(lot.pieces);
-        }
+        const {alerts,dates} = warehouseDates(batches,today);
         const usable = lots && row.warehouse !== null
           ? BigInt(row.warehouse) - BigInt(alerts.expired) - BigInt(alerts.unknown) : null;
-        const shortage = usable !== null && usable < BigInt(row.min) ? row.min - Number(usable) : 0;
-        return { ...row, lots: batches, alerts, usable: usable?.toString() ?? null, shortage };
-      }).filter(row => {
-        if (mode === 'low' && !row.shortage) return false;
-        if (expiry === 'expired' || expiry === 'soon' || expiry === 'unknown') return row.alerts[expiry] > 0;
-        return true;
-      });
-      return {filters:{...filters,category:categoryNames.get(category.toLocaleLowerCase('sl'))??category},categories,suppliers,total:products.length,unavailable:false,stockUnavailable:stock===null,
+        const shortage = row.warehouse !== null && BigInt(row.warehouse) < BigInt(row.min) ? row.min - Number(row.warehouse) : 0;
+        return { ...row, lots: batches, dates, alerts, usable: usable?.toString() ?? null, shortage };
+      }).filter(row => mode !== 'low' || row.shortage);
+      const products = available.filter(row => !expiry || row.alerts[expiry]>0);
+      return {counts:countProducts(available),filters:{...filters,category:categoryNames.get(category.toLocaleLowerCase('sl'))??category},categories,suppliers,total:products.length,unavailable:false,stockUnavailable:stock===null,
         lotsUnavailable:lots===null,products};
     }, {isolationLevel:'RepeatableRead'});
   } catch {
     return {...empty,unavailable:true,lotsUnavailable:true,products:[]};
   }
 };
+
+export const actions = {
+  save: async ({ request }) => {
+    const form = await request.formData();
+    try {
+      db ??= createTestDatabase();
+      const saved = await db.$transaction(tx => saveProduct(tx, form), {isolationLevel:'ReadCommitted'});
+      return {saved:saved.id};
+    } catch (error) {
+      if (error instanceof CatalogError) return fail(400,{error:error.message});
+      return fail(409,{error:'Shranjevanje ni uspelo. Preveri podatke in poskusi znova.'});
+    }
+  }
+} satisfies Actions;

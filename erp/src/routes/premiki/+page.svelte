@@ -81,7 +81,7 @@
 <style>
   main{max-width:1460px;margin:auto;padding:2rem clamp(12px,3vw,38px)}
   nav,form,footer,.summary{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin:1.3rem 0}
-  nav{border-bottom:1px solid #d5c9bb}
+  nav{border-bottom:1px solid #d6dde4}
   nav a{padding:.6rem 0;text-decoration:none;color:#64574e;font-weight:700}
   nav a[aria-current]{color:#1a1714;box-shadow:0 3px #e8621a}
   form{align-items:flex-end;gap:.7rem}
@@ -93,9 +93,9 @@
   .panel{overflow:auto}
   table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
   th,td{text-align:left;padding:.8rem 1rem}
-  th{background:#211c18;color:white}
-  td{border-top:1px solid #eee6de}
-  tr:hover{background:#fff8f1}
+  th{background:#202832;color:white}
+  td{border-top:1px solid #e1e6eb}
+  tr:hover{background:#f3f5f7}
   small{display:block;color:#65584e}
   td:last-child,th:last-child{text-align:right;font-weight:700}
   .positive{color:#17643e}
@@ -104,7 +104,7 @@
     nav{gap:.7rem;font-size:.95rem}
     thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
     table,tbody{display:block}
-    tr{display:grid;grid-template-columns:1fr auto;gap:.25rem;padding:1rem;border-bottom:1px solid #ddd4ca}
+    tr{display:grid;grid-template-columns:1fr auto;gap:.25rem;padding:1rem;border-bottom:1px solid #d6dde4}
     td{padding:0;border:none;font-size:.9rem;overflow-wrap:anywhere}
     td:nth-child(2){grid-area:1/1/2/2;font-size:1rem}
     td:last-child{grid-area:1/2/2/3;font-size:1.2rem}

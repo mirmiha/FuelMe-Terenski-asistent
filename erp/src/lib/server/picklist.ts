@@ -74,12 +74,12 @@ async function lots(tx: Tx, place: number, products: string[], lock = false) {
 }
 
 async function transfer(tx: Tx, kind: 'PRIPRAVA' | 'POLNITEV' | 'VRACILO', line: Line,
-  from: number, to: number, total: number, batches: PickLot[]) {
+  from: number, to: number, total: number, batches: PickLot[], correction = false) {
   if (!total) return;
   let remaining = total;
   for (const lot of batches) {
     const pieces = Math.min(lot.qty, remaining);
-    const key = 'pick:'+line.id+':'+kind+':'+lot.id;
+    const key = 'pick:'+line.id+':'+kind+':'+lot.id+(correction?':popravek':'');
     await tx.$executeRaw`
       INSERT INTO premiki_zaloge(idempotencijski_kljuc,tip,serija_id,kosov,od_mesta_id,do_mesta_id,postavka_polnitve_id)
       VALUES (${key},${kind},${lot.id},${pieces},${from},${to},${kind==='POLNITEV'?line.id:null})`;
@@ -198,7 +198,7 @@ export async function pickView(machine: number | undefined, selected: number | u
   return connection().$transaction(async tx => {
     const machines = await locationMachines(tx);
     const active = machines.find(row => row.id === machine) ?? machines[0];
-    if (!active) return { machines, active, docs: [], doc: undefined, lines: [], slots: [], history: [], plan: null, staged: [], scanStamp: null, pending:[], catalog:[] };
+    if (!active) return { machines, active, docs: [], doc: undefined, lines: [], slots: [], history: [], plan: null, alternatives: [], staged: [], scanStamp: null, pending:[], catalog:[] };
     const docs = await documentQuery(tx,active.id);
     const doc = docs.find(row => row.id === selected);
     const slots = await machineSlots(tx, active.id);
@@ -215,6 +215,9 @@ export async function pickView(machine: number | undefined, selected: number | u
     const staged = stagedRows.map(row => ({
       ...row, stage: Number(row.stage), id: Number(row.id), qty: Number(row.qty)
     }));
+    const alternatives = doc?.status === 'POLNJENJE'
+      ? usableLots(await lots(tx, await warehouse(tx), [...new Set(lines.map(l=>l.product))]), warehouseDay())
+      : [];
     const history = await tx.$queryRaw<{key:string; type:string; at:string; product:string; qty:number; source:string; destination:string}[]>`
       SELECT p.idempotencijski_kljuc AS \`key\`,p.tip AS type,
         DATE_FORMAT(p.ob,'%d.%m.%Y %H:%i') AS at,s.izdelek_id AS product,p.kosov AS qty,
@@ -229,7 +232,7 @@ export async function pickView(machine: number | undefined, selected: number | u
     const catalog = pending.some(p=>!p.product) ? await tx.izdelek.findMany({
       where:{aktiven:true},select:{id:true,naziv:true},orderBy:{naziv:'asc'}
     }) : [];
-    return { machines, active, docs, doc, lines, slots, history, plan, staged, pending, catalog,
+    return { machines, active, docs, doc, lines, slots, history, plan, staged, alternatives, pending, catalog,
       scanStamp: doc && plan ? scanStamp(doc.id, lines, pending) : null };
   });
 }
@@ -358,9 +361,24 @@ export async function applyPick(tx: Tx, action:string, form:FormData) {
       return result;
     }
     if (action === 'fill') {
-      const id = numeric(form.get('line')), counted = numeric(form.get('counted'),0), added = numeric(form.get('added'),0);
+      const id = numeric(form.get('line')), counted = numeric(form.get('counted'),0);
+      const selected = new Map<number,number>();
+      for (const [key,value] of form) {
+        if (!key.startsWith('lot:')) continue;
+        const lot = numeric(key.slice(4));
+        if (selected.has(lot)) throw new PickError('Serija je podvojena.');
+        selected.set(lot,numeric(value,0));
+      }
+      const explicit = form.has('batches') || selected.size>0;
+      const added = explicit ? [...selected.values()].reduce((sum,n)=>sum+n,0) : numeric(form.get('added'),0);
+      if (form.has('added') && added!==numeric(form.get('added'),0)) throw new PickError('Preveri vsoto serij.');
       const line = requireValue(lines.find(l=>l.id===id),'Postavka ne pripada tej picklisti.');
       if (line.loaded!==null) {
+        if (explicit) {
+          const saved = await tx.$queryRaw<{lot:number;qty:number}[]>`
+            SELECT serija_id AS lot,kosov AS qty FROM premiki_zaloge WHERE postavka_polnitve_id=${id} AND tip='POLNITEV'`;
+          if (saved.some(r=>selected.get(Number(r.lot))!==Number(r.qty))) throw new PickError('Potrjene so že druge serije.');
+        }
         if (line.loaded!==added || line.counted!==counted) throw new PickError('Postavka je že potrjena z drugimi količinami.');
         return result;
       }
@@ -368,8 +386,32 @@ export async function applyPick(tx: Tx, action:string, form:FormData) {
       if (counted+added>line.capacity || added>line.planned) throw new PickError('Količina presega načrt ali kapaciteto.');
       if (counted!==await balance(tx,line.place,line.product)) throw new PickError('Prešteti ostanek se razlikuje od evidence. Pred polnjenjem je potrebna uskladitev.');
       const staged = await lots(tx, line.stage, [line.product], true);
-      await transfer(tx, 'POLNITEV', line, line.stage, line.place, added, usableLots(staged, warehouseDay()));
+      if (staged.reduce((sum,l)=>sum+l.qty,0)!==line.planned) throw new PickError('Preveri stanje pripravljenih serij.');
+      const today = warehouseDay();
+      let actual: PickLot[] = usableLots(staged,today);
+      const extra: PickLot[] = [];
+      if (explicit) {
+        const stock = await lots(tx,depot,[line.product],true);
+        const valid = usableLots([...staged,...stock],today);
+        actual = [];
+        for (const [lotId,qty] of selected) {
+          if (!qty) continue;
+          const lot = requireValue(valid.find(l=>l.id===lotId),'Serija ni več na voljo ali nima veljavnega roka.');
+          const missing = qty - (staged.find(l=>l.id===lotId)?.qty ?? 0);
+          if (missing > (stock.find(l=>l.id===lotId)?.qty ?? 0)) throw new PickError('Na izbrani seriji ni dovolj kosov.');
+          if (missing>0) extra.push({...lot,qty:missing});
+          actual.push({...lot,qty});
+        }
+      }
+      const swapped = extra.reduce((sum,l)=>sum+l.qty,0);
+      await transfer(tx,'PRIPRAVA',line,depot,line.stage,swapped,extra,true);
+      await transfer(tx,'POLNITEV',line,line.stage,line.place,added,actual);
       await tx.$executeRaw`UPDATE postavke_polnitve SET nalozeno=${added} WHERE id=${id}`;
+      // VRACILO requires nalozeno to be set. Only exchange the substituted quantity here.
+      if (swapped) {
+        const unused = staged.map(l=>({...l,qty:l.qty-(selected.get(l.id) ?? 0)})).filter(l=>l.qty>0);
+        await transfer(tx,'VRACILO',line,line.stage,depot,swapped,unused,true);
+      }
       await tx.$executeRaw`UPDATE pick_postavke SET preostanek_pred=${counted} WHERE postavka_id=${id}`;
       if (lines.every(l=>l.id===id || l.loaded!==null)) {
         const residue = lines.some(l=>l.planned>(l.id===id?added:l.loaded!));
